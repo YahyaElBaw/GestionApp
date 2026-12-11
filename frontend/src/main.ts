@@ -1,10 +1,26 @@
 import { createPinia } from 'pinia';
 import { createApp } from 'vue';
+import { setUnauthorizedHandler } from './api/http';
 import App from './App.vue';
 import { router } from './router';
+import { useAuthStore } from './stores/auth';
 import './style.css';
 
 const app = createApp(App);
-app.use(createPinia());
+const pinia = createPinia();
+
+app.use(pinia);
 app.use(router);
+
+setUnauthorizedHandler(() => {
+  const authStore = useAuthStore(pinia);
+  authStore.clearSession();
+  if (router.currentRoute.value.name !== 'login') {
+    void router.push({
+      name: 'login',
+      query: { redirect: router.currentRoute.value.fullPath },
+    });
+  }
+});
+
 app.mount('#app');

@@ -1,13 +1,95 @@
 import { createRouter, createWebHistory } from 'vue-router';
-import SetupStatusView from '../views/SetupStatusView.vue';
+import AppLayout from '../layouts/AppLayout.vue';
+import AuthLayout from '../layouts/AuthLayout.vue';
+import { useAuthStore } from '../stores/auth';
+import CategoriesView from '../views/CategoriesView.vue';
+import DashboardView from '../views/DashboardView.vue';
+import EntriesView from '../views/EntriesView.vue';
+import ExtractsView from '../views/ExtractsView.vue';
+import GroupsView from '../views/GroupsView.vue';
+import ImportHistoryView from '../views/ImportHistoryView.vue';
+import ImportView from '../views/ImportView.vue';
+import LoginView from '../views/LoginView.vue';
+import ReportsView from '../views/ReportsView.vue';
+import SettingsView from '../views/SettingsView.vue';
+import { resolveAuthNavigation } from './guard';
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
     {
+      path: '/login',
+      component: AuthLayout,
+      meta: { public: true },
+      children: [
+        {
+          path: '',
+          name: 'login',
+          component: LoginView,
+          meta: { public: true },
+        },
+      ],
+    },
+    {
       path: '/',
-      name: 'home',
-      component: SetupStatusView,
+      component: AppLayout,
+      children: [
+        {
+          path: '',
+          name: 'dashboard',
+          component: DashboardView,
+        },
+        {
+          path: 'entries',
+          name: 'entries',
+          component: EntriesView,
+        },
+        {
+          path: 'extracts',
+          name: 'extracts',
+          component: ExtractsView,
+        },
+        {
+          path: 'categories',
+          name: 'categories',
+          component: CategoriesView,
+        },
+        {
+          path: 'groups',
+          name: 'groups',
+          component: GroupsView,
+        },
+        {
+          path: 'import',
+          name: 'import',
+          component: ImportView,
+        },
+        {
+          path: 'import/history',
+          name: 'import-history',
+          component: ImportHistoryView,
+        },
+        {
+          path: 'reports',
+          name: 'reports',
+          component: ReportsView,
+        },
+        {
+          path: 'settings',
+          name: 'settings',
+          component: SettingsView,
+        },
+      ],
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      redirect: '/',
     },
   ],
+});
+
+router.beforeEach(async (to) => {
+  const authStore = useAuthStore();
+  await authStore.initAuth();
+  return resolveAuthNavigation(to, authStore.isAuthenticated);
 });

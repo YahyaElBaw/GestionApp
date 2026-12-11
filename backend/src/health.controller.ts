@@ -2,6 +2,7 @@ import { Controller, Get } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Connection } from 'mongoose';
+import { Public } from './common/decorators/public.decorator';
 
 const READY_STATE_LABELS: Record<number, string> = {
   0: 'disconnected',
@@ -15,6 +16,7 @@ const READY_STATE_LABELS: Record<number, string> = {
 export class HealthController {
   constructor(@InjectConnection() private readonly connection: Connection) {}
 
+  @Public()
   @Get()
   @ApiOperation({ summary: 'Check API and MongoDB replica set connection status' })
   @ApiOkResponse({

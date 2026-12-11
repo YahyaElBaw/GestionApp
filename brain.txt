@@ -427,7 +427,7 @@ Q4 Exact JSON format exported by the other app? (default: support
 13. PROGRESS  (update at the end of every session)
 ---------------------------------------------------------------------
 [x] P1  Monorepo setup
-[ ] P2  Auth + layout
+[x] P2  Auth + layout
 [ ] P3  Categories + Groups
 [ ] P4  Entries
 [ ] P5  Extracts
@@ -441,13 +441,14 @@ Q4 Exact JSON format exported by the other app? (default: support
 [ ] P13 Deployment
 
 Last session notes:
-- 2026-12-11 (P1): Set up monorepo (/backend NestJS 10 + Mongoose +
-  Swagger at /api/docs + ValidationPipe + /api/health; /frontend Vue 3 +
-  Vite + Tailwind CSS + Pinia + Vue Router + Axios; shared ESLint 9 +
-  Prettier; docker-compose.yml; .env.example; README.md). Implemented and
-  unit-tested shared integer-millimes money helpers, UTC ISO date helpers,
-  key/text normalization, and R10 SHA-1 fingerprint helper. All Jest unit
-  (15), Jest e2e (3, MongoMemoryReplSet rs0) and Vitest (7) tests pass.
+- 2026-12-11 (P2): Implemented UsersModule (Mongoose schema + idempotent
+  default admin seed admin@gestion.local / password) and AuthModule
+  (POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me, JWT in
+  httpOnly SameSite=Lax cookie, global JwtAuthGuard via APP_GUARD,
+  @Public() and @CurrentUser() decorators). Built Vue 3 auth Pinia store,
+  Toast notifications, AuthLayout, French LoginView, AppLayout left
+  sidebar with all routes, and Vue Router auth guard. All Jest unit (24),
+  Jest e2e (7) and Vitest (13) tests pass.
 
 Decisions log:
 - 2026-12-10: Stack Vue 3 + NestJS + MongoDB (replaces Laravel plan).
@@ -459,3 +460,8 @@ Decisions log:
 - 2026-12-11: Dev/prod connects via remote MongoDB URI in backend/.env
               (MONGO_URI); Jest e2e ignores .env (NODE_ENV=test) and runs
               against an isolated mongodb-memory-server replica set (rs0).
+- 2026-12-11: Global JwtAuthGuard (APP_GUARD) protects all /api routes by
+              default except @Public() (/api/auth/login and /api/health);
+              cookies parsed via common/cookie.util.ts (no extra package);
+              default admin seeded idempotently when users collection is
+              empty.
