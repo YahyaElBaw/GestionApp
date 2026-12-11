@@ -251,6 +251,7 @@ R12 Rolling back an import soft-deletes every entry/extract with that
 /import/history       import batches + rollback
 /reports              form: type (period|category|group), from, to,
                       category, group -> preview -> "Télécharger PDF"
+/users                admin-only CRUD for users and roles ('admin' | 'user')
 /settings             company name, address, phone, logo, currency
 Global: left sidebar layout, auth guard on all routes except /login,
 toast notifications, confirm dialog component, loading states,
@@ -262,6 +263,9 @@ empty states.
 POST   /auth/login            { email, password } -> sets cookie
 POST   /auth/logout
 GET    /auth/me
+
+GET|POST          /users                (admin only)
+PATCH|DELETE      /users/:id            (admin only)
 
 GET    /dashboard/summary     balance, month totals, chart data
 
@@ -417,6 +421,8 @@ LATER: Excel/CSV import & export, receipt attachments, recurring
 ---------------------------------------------------------------------
 Q1 Group = independent label (default) or parent of categories?
 Q2 Single admin user (default) or several users with roles?
+   -> ANSWERED: Several users with roles ('admin' | 'user'), managed
+      via the admin-only /users ("Utilisateurs") tab.
 Q3 Do entries need a category/source? (default: no)
 Q4 Exact JSON format exported by the other app? (default: support
    formats A and B + manual mapping step). When a real export file is
@@ -441,14 +447,12 @@ Q4 Exact JSON format exported by the other app? (default: support
 [ ] P13 Deployment
 
 Last session notes:
-- 2026-12-11 (P2): Implemented UsersModule (Mongoose schema + idempotent
-  default admin seed admin@gestion.local / password) and AuthModule
-  (POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me, JWT in
-  httpOnly SameSite=Lax cookie, global JwtAuthGuard via APP_GUARD,
-  @Public() and @CurrentUser() decorators). Built Vue 3 auth Pinia store,
-  Toast notifications, AuthLayout, French LoginView, AppLayout left
-  sidebar with all routes, and Vue Router auth guard. All Jest unit (24),
-  Jest e2e (7) and Vitest (13) tests pass.
+- 2026-12-11 (P2 + Users): Implemented AuthModule + UsersModule CRUD
+  (GET/POST /api/users, PATCH/DELETE /api/users/:id, RolesGuard +
+  @Roles('admin'), configured ADMIN_EMAIL/ADMIN_PASSWORD startup sync,
+  self-delete/self-demote protection), reusable Modal + ConfirmDialog,
+  and French "Utilisateurs" (/users) admin tab in AppLayout. All Jest
+  unit (25), Jest e2e (8) and Vitest (14) tests pass.
 
 Decisions log:
 - 2026-12-10: Stack Vue 3 + NestJS + MongoDB (replaces Laravel plan).
@@ -465,3 +469,7 @@ Decisions log:
               cookies parsed via common/cookie.util.ts (no extra package);
               default admin seeded idempotently when users collection is
               empty.
+- 2026-12-11: Q2 resolved — multi-user management enabled with RolesGuard
+              (@Roles('admin')) on /api/users, admin-only "Utilisateurs"
+              (/users) sidebar tab, and ADMIN_EMAIL/ADMIN_PASSWORD sync
+              from gitignored backend/.env.

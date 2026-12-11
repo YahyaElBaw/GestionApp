@@ -12,6 +12,7 @@ import ImportView from '../views/ImportView.vue';
 import LoginView from '../views/LoginView.vue';
 import ReportsView from '../views/ReportsView.vue';
 import SettingsView from '../views/SettingsView.vue';
+import UsersView from '../views/UsersView.vue';
 import { resolveAuthNavigation } from './guard';
 
 export const router = createRouter({
@@ -75,6 +76,12 @@ export const router = createRouter({
           component: ReportsView,
         },
         {
+          path: 'users',
+          name: 'users',
+          component: UsersView,
+          meta: { requiresAdmin: true },
+        },
+        {
           path: 'settings',
           name: 'settings',
           component: SettingsView,
@@ -91,5 +98,5 @@ export const router = createRouter({
 router.beforeEach(async (to) => {
   const authStore = useAuthStore();
   await authStore.initAuth();
-  return resolveAuthNavigation(to, authStore.isAuthenticated);
+  return resolveAuthNavigation(to, authStore.isAuthenticated, authStore.user?.role);
 });

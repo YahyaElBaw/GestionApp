@@ -22,14 +22,34 @@ describe('resolveAuthNavigation (route guard)', () => {
     const decision = resolveAuthNavigation(
       { name: 'login', fullPath: '/login', meta: { public: true } },
       true,
+      'admin',
     );
     expect(decision).toEqual({ name: 'dashboard' });
+  });
+
+  it('blocks non-admin users from requiresAdmin routes and allows admin users', () => {
+    expect(
+      resolveAuthNavigation(
+        { name: 'users', fullPath: '/users', meta: { requiresAdmin: true } },
+        true,
+        'user',
+      ),
+    ).toEqual({ name: 'dashboard' });
+
+    expect(
+      resolveAuthNavigation(
+        { name: 'users', fullPath: '/users', meta: { requiresAdmin: true } },
+        true,
+        'admin',
+      ),
+    ).toBe(true);
   });
 
   it('allows authenticated users to access protected routes', () => {
     const decision = resolveAuthNavigation(
       { name: 'entries', fullPath: '/entries', meta: {} },
       true,
+      'user',
     );
     expect(decision).toBe(true);
   });

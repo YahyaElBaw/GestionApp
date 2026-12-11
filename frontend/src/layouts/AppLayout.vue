@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useToastStore } from '../stores/toast';
@@ -7,9 +7,10 @@ import { useToastStore } from '../stores/toast';
 interface NavItem {
   label: string;
   to: string;
+  adminOnly?: boolean;
 }
 
-const navItems: NavItem[] = [
+const allNavItems: NavItem[] = [
   { label: 'Tableau de bord', to: '/' },
   { label: 'Entrées', to: '/entries' },
   { label: 'Sorties', to: '/extracts' },
@@ -18,6 +19,7 @@ const navItems: NavItem[] = [
   { label: 'Import JSON', to: '/import' },
   { label: "Historique d'import", to: '/import/history' },
   { label: 'Rapports PDF', to: '/reports' },
+  { label: 'Utilisateurs', to: '/users', adminOnly: true },
   { label: 'Paramètres', to: '/settings' },
 ];
 
@@ -26,6 +28,10 @@ const router = useRouter();
 const authStore = useAuthStore();
 const toastStore = useToastStore();
 const sidebarOpen = ref(false);
+
+const visibleNavItems = computed(() =>
+  allNavItems.filter((item) => !item.adminOnly || authStore.user?.role === 'admin'),
+);
 
 function isActive(targetPath: string): boolean {
   return route.path === targetPath;
@@ -66,7 +72,7 @@ async function handleLogout(): Promise<void> {
 
       <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         <RouterLink
-          v-for="item in navItems"
+          v-for="item in visibleNavItems"
           :key="item.to"
           :to="item.to"
           class="flex items-center rounded-lg px-3 py-2.5 text-sm font-medium transition"
@@ -83,9 +89,21 @@ async function handleLogout(): Promise<void> {
 
       <div class="border-t border-slate-100 p-4">
         <div class="mb-3 truncate">
-          <p class="truncate text-sm font-semibold text-slate-900">
-            {{ authStore.user?.name ?? 'Utilisateur' }}
-          </p>
+          <div class="flex items-center justify-between gap-2">
+            <p class="truncate text-sm font-semibold text-slate-900">
+              {{ authStore.user?.name ?? 'Utilisateur' }}
+            </p>
+            <span
+              class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+              :class="
+                authStore.user?.role === 'admin'
+                  ? 'bg-indigo-100 text-indigo-800'
+                  : 'bg-slate-100 text-slate-700'
+              "
+            >
+              {{ authStore.user?.role === 'admin' ? 'Admin' : 'Utilisateur' }}
+            </span>
+          </div>
           <p class="truncate text-xs text-slate-500">
             {{ authStore.user?.email ?? '' }}
           </p>
