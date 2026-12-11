@@ -1,8 +1,501 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import {
+  createExtractApi,
+  deleteExtractApi,
+  fetchExtractsApi,
+  updateExtractApi,
+  type ExtractItem,
+} from '../api/extracts.api';
+import { extractApiErrorMessage } from '../api/http';
+import ConfirmDialog from '../components/ConfirmDialog.vue';
+import DataTable from '../components/DataTable.vue';
+import DateRangePicker from '../components/DateRangePicker.vue';
+import Modal from '../components/Modal.vue';
+import MoneyInput from '../components/MoneyInput.vue';
+import MoneyText from '../components/MoneyText.vue';
+import { useCategoriesStore } from '../stores/categories';
+import { useGroupsStore } from '../stores/groups';
+import { useToastStore } from '../stores/toast';
+import { formatDateDisplay, todayIsoDate } from '../utils/date';
+import { toPositiveMillimes } from '../utils/money';
+
+const route = useRoute();
+const router = useRouter();
+const categoriesStore = useCategoriesStore();
+const groupsStore = useGroupsStore();
+const toastStore = useToastStore();
+
+const items = ref<ExtractItem[]>([]);
+const total = ref(0);
+const sumAmount = ref('0.000');
+const page = ref(1);
+const limit = ref(20);
+const loading = ref(true);
+
+const filterFrom = ref('');
+const filterTo = ref('');
+const filterSearch = ref('');
+const filterCategoryId = ref('');
+const filterGroupId = ref('');
+const filterImportBatchId = ref(
+  typeof route.query.importBatchId === 'string' ? route.query.importBatchId : '',
+);
+
+// Modal state
+const modalOpen = ref(false);
+const editingExtract = ref<ExtractItem | null>(null);
+const formDate = ref(todayIsoDate());
+const formAmount = ref('');
+const formDescription = ref('');
+const formCategoryId = ref('');
+const formGroupId = ref('');
+const formError = ref<string | null>(null);
+const saving = ref(false);
+
+// Delete state
+const deletingExtract = ref<ExtractItem | null>(null);
+const deleting = ref(false);
+
+// Rule R6: Forms hide archived items, except the one currently assigned when editing
+const selectableCategories = computed(() =>
+  categoriesStore.items.filter((c) => !c.isArchived || c.id === editingExtract.value?.categoryId),
+);
+
+const selectableGroups = computed(() =>
+  groupsStore.items.filter((g) => !g.isArchived || g.id === editingExtract.value?.groupId),
+);
+
+async function loadExtracts(): Promise<void> {
+  loading.value = true;
+  try {
+    const res = await fetchExtractsApi({
+      from: filterFrom.value || undefined,
+      to: filterTo.value || undefined,
+      q: filterSearch.value || undefined,
+      categoryId: filterCategoryId.value || undefined,
+      groupId: filterGroupId.value || undefined,
+      importBatchId: filterImportBatchId.value || undefined,
+      page: page.value,
+      limit: limit.value,
+    });
+    items.value = res.items;
+    total.value = res.total;
+    sumAmount.value = res.sumAmount;
+  } catch (err: unknown) {
+    toastStore.error(extractApiErrorMessage(err, 'Impossible de charger les sorties.'));
+  } finally {
+    loading.value = false;
+  }
+}
+
+function applyFilters(): void {
+  page.value = 1;
+  void loadExtracts();
+}
+
+function clearImportBatchFilter(): void {
+  filterImportBatchId.value = '';
+  void router.replace({ query: {} });
+  applyFilters();
+}
+
+function onPageChange(nextPage: number): void {
+  page.value = nextPage;
+  void loadExtracts();
+}
+
+function openCreate(): void {
+  editingExtract.value = null;
+  formDate.value = todayIsoDate();
+  formAmount.value = '';
+  formDescription.value = '';
+  formCategoryId.value = categoriesStore.activeItems[0]?.id ?? '';
+  formGroupId.value = groupsStore.activeItems[0]?.id ?? '';
+  formError.value = null;
+  modalOpen.value = true;
+}
+
+function openEdit(item: ExtractItem): void {
+  editingExtract.value = item;
+  formDate.value = item.date;
+  formAmount.value = item.amount;
+  formDescription.value = item.description;
+  formCategoryId.value = item.categoryId;
+  formGroupId.value = item.groupId;
+  formError.value = null;
+  modalOpen.value = true;
+}
+
+async function handleSave(): Promise<void> {
+  formError.value = null;
+  const description = formDescription.value.trim();
+  if (!formDate.value || !description || !formCategoryId.value || !formGroupId.value) {
+    formError.value =
+      'Veuillez remplir la date, le montant, la description, la catégorie et le groupe.';
+    return;
+  }
+
+  try {
+    toPositiveMillimes(formAmount.value);
+  } catch {
+    formError.value = 'Veuillez saisir un montant strictement positif (max 3 décimales).';
+    return;
+  }
+
+  saving.value = true;
+  try {
+    if (editingExtract.value) {
+      await updateExtractApi(editingExtract.value.id, {
+        date: formDate.value,
+        amount: formAmount.value,
+        description,
+        categoryId: formCategoryId.value,
+        groupId: formGroupId.value,
+      });
+      toastStore.success('Sortie mise à jour.');
+    } else {
+      await createExtractApi({
+        date: formDate.value,
+        amount: formAmount.value,
+        description,
+        categoryId: formCategoryId.value,
+        groupId: formGroupId.value,
+      });
+      toastStore.success('Sortie enregistrée.');
+    }
+    modalOpen.value = false;
+    await loadExtracts();
+  } catch (err: unknown) {
+    formError.value = extractApiErrorMessage(err, "Impossible d'enregistrer la sortie.");
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function handleDelete(): Promise<void> {
+  if (!deletingExtract.value) return;
+  deleting.value = true;
+  try {
+    await deleteExtractApi(deletingExtract.value.id);
+    toastStore.success('Sortie supprimée.');
+    deletingExtract.value = null;
+    await loadExtracts();
+  } catch (err: unknown) {
+    toastStore.error(extractApiErrorMessage(err, 'Impossible de supprimer la sortie.'));
+  } finally {
+    deleting.value = false;
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([categoriesStore.load(true), groupsStore.load(true), loadExtracts()]);
+});
+</script>
+
 <template>
-  <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-    <h1 class="text-xl font-bold text-slate-900">Sorties</h1>
-    <p class="mt-1 text-sm text-slate-500">
-      La gestion des sorties de trésorerie sera implémentée dans la Phase P5.
-    </p>
+  <div class="space-y-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Sorties</h1>
+        <p class="mt-1 text-sm text-slate-500">
+          Décaissements et dépenses classés par catégorie et par groupe.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700"
+        @click="openCreate"
+      >
+        + Nouvelle sortie
+      </button>
+    </div>
+
+    <!-- Filters Bar -->
+    <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+      <DateRangePicker v-model:from="filterFrom" v-model:to="filterTo" @change="applyFilters" />
+
+      <div class="grid gap-3 sm:grid-cols-3 lg:grid-cols-4 items-end">
+        <div>
+          <label class="block text-xs font-medium text-slate-600">Catégorie</label>
+          <select
+            v-model="filterCategoryId"
+            class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            @change="applyFilters"
+          >
+            <option value="">Toutes les catégories</option>
+            <option v-for="cat in categoriesStore.items" :key="cat.id" :value="cat.id">
+              {{ cat.name }}{{ cat.isArchived ? ' (archivé)' : '' }}
+            </option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-600">Groupe</label>
+          <select
+            v-model="filterGroupId"
+            class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            @change="applyFilters"
+          >
+            <option value="">Tous les groupes</option>
+            <option v-for="grp in groupsStore.items" :key="grp.id" :value="grp.id">
+              {{ grp.name }}{{ grp.isArchived ? ' (archivé)' : '' }}
+            </option>
+          </select>
+        </div>
+
+        <div class="sm:col-span-1 lg:col-span-2 flex items-end gap-2">
+          <div class="flex-1">
+            <label class="block text-xs font-medium text-slate-600">Recherche</label>
+            <input
+              v-model="filterSearch"
+              type="search"
+              placeholder="Rechercher dans les descriptions..."
+              class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+              @keyup.enter="applyFilters"
+            />
+          </div>
+          <button
+            type="button"
+            class="rounded-lg bg-slate-900 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
+            @click="applyFilters"
+          >
+            Filtrer
+          </button>
+        </div>
+      </div>
+
+      <div
+        v-if="filterImportBatchId"
+        class="flex items-center justify-between rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-800"
+      >
+        <span>Filtre actif : lignes issues du lot d'import sélectionné.</span>
+        <button
+          type="button"
+          class="font-semibold underline hover:text-indigo-950"
+          @click="clearImportBatchFilter"
+        >
+          Afficher toutes les sorties
+        </button>
+      </div>
+    </div>
+
+    <!-- Filtered Summary Banner -->
+    <div
+      class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50/70 px-5 py-3.5"
+    >
+      <span class="text-sm font-medium text-rose-900">
+        Total des sorties filtrées ({{ total }} ligne{{ total > 1 ? 's' : '' }})
+      </span>
+      <MoneyText :amount="sumAmount" class="text-lg font-bold text-rose-800" />
+    </div>
+
+    <!-- Table -->
+    <DataTable
+      :loading="loading"
+      :empty="items.length === 0"
+      empty-message="Aucune sortie ne correspond aux critères sélectionnés."
+      :total="total"
+      :page="page"
+      :limit="limit"
+      paginated
+      @page-change="onPageChange"
+    >
+      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <tr>
+            <th class="px-6 py-3.5">Date</th>
+            <th class="px-6 py-3.5">Description</th>
+            <th class="px-6 py-3.5">Catégorie</th>
+            <th class="px-6 py-3.5">Groupe</th>
+            <th class="px-6 py-3.5 text-right">Montant</th>
+            <th class="px-6 py-3.5 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 bg-white">
+          <tr v-for="item in items" :key="item.id" class="transition hover:bg-slate-50/70">
+            <td class="whitespace-nowrap px-6 py-4 font-mono text-xs text-slate-600">
+              {{ formatDateDisplay(item.date) }}
+            </td>
+            <td class="px-6 py-4 text-slate-900">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-medium">{{ item.description }}</span>
+                <span
+                  v-if="item.isImported"
+                  class="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-800"
+                >
+                  importé
+                </span>
+              </div>
+            </td>
+            <td class="whitespace-nowrap px-6 py-4">
+              <div v-if="item.category" class="inline-flex items-center gap-2">
+                <span
+                  class="h-2.5 w-2.5 rounded-full"
+                  :style="{ backgroundColor: item.category.color }"
+                />
+                <span class="text-slate-700">{{ item.category.name }}</span>
+                <span v-if="item.category.isArchived" class="text-xs italic text-amber-700">
+                  (archivé)
+                </span>
+              </div>
+              <span v-else class="text-slate-400">—</span>
+            </td>
+            <td class="whitespace-nowrap px-6 py-4 text-slate-700">
+              <template v-if="item.group">
+                {{ item.group.name }}
+                <span v-if="item.group.isArchived" class="text-xs italic text-amber-700">
+                  (archivé)
+                </span>
+              </template>
+              <span v-else class="text-slate-400">—</span>
+            </td>
+            <td class="whitespace-nowrap px-6 py-4 text-right font-semibold text-rose-700">
+              <MoneyText :amount="item.amount" />
+            </td>
+            <td class="whitespace-nowrap px-6 py-4 text-right">
+              <div class="inline-flex items-center gap-2">
+                <button
+                  type="button"
+                  class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  @click="openEdit(item)"
+                >
+                  Modifier
+                </button>
+                <button
+                  type="button"
+                  class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                  @click="deletingExtract = item"
+                >
+                  Supprimer
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </DataTable>
+
+    <!-- Add / Edit Modal -->
+    <Modal
+      :open="modalOpen"
+      :title="editingExtract ? 'Modifier la sortie' : 'Nouvelle sortie'"
+      @close="modalOpen = false"
+    >
+      <form class="space-y-4" @submit.prevent="handleSave">
+        <div
+          v-if="formError"
+          class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        >
+          {{ formError }}
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label for="ext-date" class="block text-sm font-medium text-slate-700"> Date </label>
+            <input
+              id="ext-date"
+              v-model="formDate"
+              type="date"
+              :max="todayIsoDate()"
+              required
+              class="mt-1 block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            />
+          </div>
+
+          <div>
+            <label for="ext-amount" class="block text-sm font-medium text-slate-700">
+              Montant
+            </label>
+            <div class="mt-1">
+              <MoneyInput id="ext-amount" v-model="formAmount" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label for="ext-desc" class="block text-sm font-medium text-slate-700">
+            Description
+          </label>
+          <input
+            id="ext-desc"
+            v-model="formDescription"
+            type="text"
+            required
+            maxlength="255"
+            placeholder="Ex. Loyer novembre"
+            class="mt-1 block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+          />
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label for="ext-cat" class="block text-sm font-medium text-slate-700">
+              Catégorie
+            </label>
+            <select
+              id="ext-cat"
+              v-model="formCategoryId"
+              required
+              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            >
+              <option value="" disabled>Choisir une catégorie...</option>
+              <option v-for="cat in selectableCategories" :key="cat.id" :value="cat.id">
+                {{ cat.name }}{{ cat.isArchived ? ' (archivé)' : '' }}
+              </option>
+            </select>
+          </div>
+
+          <div>
+            <label for="ext-grp" class="block text-sm font-medium text-slate-700"> Groupe </label>
+            <select
+              id="ext-grp"
+              v-model="formGroupId"
+              required
+              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            >
+              <option value="" disabled>Choisir un groupe...</option>
+              <option v-for="grp in selectableGroups" :key="grp.id" :value="grp.id">
+                {{ grp.name }}{{ grp.isArchived ? ' (archivé)' : '' }}
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button
+            type="button"
+            class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            :disabled="saving"
+            @click="modalOpen = false"
+          >
+            Annuler
+          </button>
+          <button
+            type="submit"
+            class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+            :disabled="saving"
+          >
+            {{ saving ? 'Enregistrement...' : editingExtract ? 'Enregistrer' : 'Ajouter' }}
+          </button>
+        </div>
+      </form>
+    </Modal>
+
+    <ConfirmDialog
+      :open="deletingExtract !== null"
+      title="Supprimer la sortie"
+      :message="
+        deletingExtract
+          ? `Confirmez-vous la suppression de la sortie « ${deletingExtract.description} » ?`
+          : ''
+      "
+      confirm-label="Supprimer"
+      danger
+      :loading="deleting"
+      @confirm="handleDelete"
+      @close="deletingExtract = null"
+    />
   </div>
 </template>

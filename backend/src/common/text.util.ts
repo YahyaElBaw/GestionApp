@@ -21,3 +21,10 @@ export function normalizeKey(input: string): string {
 export function normalizeWhitespace(input: string): string {
   return input.trim().replace(/\s+/g, ' ');
 }
+
+/**
+ * Escapes special regular-expression characters for safe MongoDB $regex queries.
+ */
+export function escapeRegex(input: string): string {
+  return input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}

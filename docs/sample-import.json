@@ -1,0 +1,52 @@
+{
+  "recettes": [
+    {
+      "date": "2026-11-03",
+      "montant": 1250.5,
+      "description": "Vente comptoir novembre"
+    },
+    {
+      "date": "07/11/2026",
+      "montant": "2 400,000",
+      "description": "Règlement client Société Atlas"
+    },
+    {
+      "date": "2026-11-03",
+      "montant": "1250,500",
+      "description": "vente comptoir novembre"
+    },
+    {
+      "date": "2099-01-15",
+      "montant": 500,
+      "description": "Ligne en erreur (date dans le futur)"
+    }
+  ],
+  "depenses": [
+    {
+      "date": "05/11/2026",
+      "montant": "1 200,000",
+      "description": "Loyer bureau novembre",
+      "categorie": "Loyer",
+      "groupe": "Charges fixes"
+    },
+    {
+      "date": "10-11-2026",
+      "montant": "185.750",
+      "description": "Carburant déplacements commerciaux",
+      "categorie": "Transport",
+      "groupe": "Charges variables"
+    },
+    {
+      "date": "2026-11-14",
+      "montant": "450,000",
+      "description": "Campagne publicitaire réseaux sociaux",
+      "categorie": "Marketing Digital",
+      "groupe": "Communication"
+    },
+    {
+      "date": "2026-11-18",
+      "montant": "95,250",
+      "description": "Petites fournitures sans catégorie renseignée"
+    }
+  ]
+}

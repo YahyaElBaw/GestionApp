@@ -66,4 +66,13 @@ npm run lint
 
 # Vérification du formatage Prettier
 npm run format:check
+
+# Seed des données de démonstration (6 mois d'entrées/sorties)
+npm run seed:demo
 ```
+
+## Déploiement Production & Sauvegardes
+
+- **Docker + Nginx** : `docker compose -f docker-compose.prod.yml up -d --build` (reverse proxy Nginx dans [deploy/nginx.conf](deploy/nginx.conf) avec `client_max_body_size 10m` pour `/api/imports/preview`).
+- **PM2** : `npm run build` puis `pm2 start ecosystem.config.cjs`.
+- **Sauvegarde MongoDB quotidienne (`mongodump`)** : planifier [deploy/backup-mongo.sh](deploy/backup-mongo.sh) via cron (ex. `0 2 * * * MONGO_URI="..." /app/deploy/backup-mongo.sh`).

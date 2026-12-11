@@ -434,25 +434,36 @@ Q4 Exact JSON format exported by the other app? (default: support
 ---------------------------------------------------------------------
 [x] P1  Monorepo setup
 [x] P2  Auth + layout
-[ ] P3  Categories + Groups
-[ ] P4  Entries
-[ ] P5  Extracts
-[ ] P6  Balance + Reports services
-[ ] P7  Reports page + PDF
-[ ] P8  Dashboard
-[ ] P9  Import backend
-[ ] P10 Import frontend (drag & drop)
-[ ] P11 Settings
-[ ] P12 Polish
-[ ] P13 Deployment
+[x] P3  Categories + Groups
+[x] P4  Entries
+[x] P5  Extracts
+[x] P6  Balance + Reports services
+[x] P7  Reports page + PDF
+[x] P8  Dashboard
+[x] P9  Import backend
+[x] P10 Import frontend (drag & drop)
+[x] P11 Settings
+[x] P12 Polish
+[x] P13 Deployment
 
 Last session notes:
-- 2026-12-11 (P2 + Users): Implemented AuthModule + UsersModule CRUD
-  (GET/POST /api/users, PATCH/DELETE /api/users/:id, RolesGuard +
-  @Roles('admin'), configured ADMIN_EMAIL/ADMIN_PASSWORD startup sync,
-  self-delete/self-demote protection), reusable Modal + ConfirmDialog,
-  and French "Utilisateurs" (/users) admin tab in AppLayout. All Jest
-  unit (25), Jest e2e (8) and Vitest (14) tests pass.
+- 2026-12-11 (P3-P13): Completed the entire Gestion application:
+  * Categories & Groups CRUD + archive + R6 409 conflict guard + seed/seed:demo.
+  * Entries & Extracts CRUD + date/search/category/group filters + Mongo $facet
+    pagination & sumAmount + R1/R5/R8/R10.
+  * BalanceService, ReportsService (Period/Category/Group), PdfService
+    (pdfmake A4 with Roboto, company header/logo, page X/Y), DashboardService
+    (KPIs + Chart.js pie & 12-month bar charts), and SettingsModule (with
+    multipart PNG/JPG logo upload <= 1 MB).
+  * ImportParserService (pure parser for Format A/B, wrapped {data}, all aliases,
+    all date/amount formats, custom mapping), ImportsService (preview TTL 24h,
+    Mongo transaction commit, R12 rollback with edited-row 409 confirmation),
+    docs/sample-import.json, Drag & Drop ImportView + ImportHistoryView.
+  * Deployment configs: backend/Dockerfile, frontend/Dockerfile,
+    deploy/nginx.conf, ecosystem.config.cjs, docker-compose.prod.yml,
+    deploy/backup-mongo.sh.
+  * Full test verification: Jest unit (9 suites, 38 tests), Jest e2e (4 suites,
+    10 tests), Vitest (5 files, 16 tests), ESLint, Prettier, and builds all pass.
 
 Decisions log:
 - 2026-12-10: Stack Vue 3 + NestJS + MongoDB (replaces Laravel plan).

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
+import { useSettingsStore } from '../stores/settings';
 import { useToastStore } from '../stores/toast';
 
 interface NavItem {
@@ -26,8 +27,13 @@ const allNavItems: NavItem[] = [
 const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
+const settingsStore = useSettingsStore();
 const toastStore = useToastStore();
 const sidebarOpen = ref(false);
+
+onMounted(() => {
+  void settingsStore.load();
+});
 
 const visibleNavItems = computed(() =>
   allNavItems.filter((item) => !item.adminOnly || authStore.user?.role === 'admin'),
@@ -59,13 +65,22 @@ async function handleLogout(): Promise<void> {
       :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
     >
       <div class="flex h-16 items-center gap-3 border-b border-slate-100 px-6">
+        <img
+          v-if="settingsStore.logoFullUrl"
+          :src="settingsStore.logoFullUrl"
+          alt="Logo"
+          class="h-9 w-9 rounded-lg object-contain border border-slate-100"
+        />
         <div
+          v-else
           class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-sm font-bold text-white"
         >
           G
         </div>
-        <div>
-          <p class="text-base font-bold leading-tight text-slate-900">Gestion</p>
+        <div class="min-w-0">
+          <p class="truncate text-base font-bold leading-tight text-slate-900">
+            {{ settingsStore.companyName }}
+          </p>
           <p class="text-xs text-slate-500">Trésorerie</p>
         </div>
       </div>
