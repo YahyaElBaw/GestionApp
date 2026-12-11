@@ -5,6 +5,7 @@ export interface EntryItem {
   date: string;
   amount: string;
   description: string;
+  groupId: string | null;
   createdBy: string;
   importBatchId: string | null;
   isImported: boolean;
@@ -50,6 +51,7 @@ export async function createEntryApi(payload: {
   date: string;
   amount: string;
   description: string;
+  groupId?: string | null;
 }): Promise<EntryItem> {
   const { data } = await http.post<{ entry: EntryItem }>('/entries', payload);
   return data.entry;
@@ -57,7 +59,12 @@ export async function createEntryApi(payload: {
 
 export async function updateEntryApi(
   id: string,
-  payload: { date?: string; amount?: string; description?: string },
+  payload: {
+    date?: string;
+    amount?: string;
+    description?: string;
+    groupId?: string | null;
+  },
 ): Promise<EntryItem> {
   const { data } = await http.patch<{ entry: EntryItem }>(`/entries/${id}`, payload);
   return data.entry;

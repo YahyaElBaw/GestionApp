@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsInt,
+  IsMongoId,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -40,6 +41,12 @@ export class CreateEntryDto {
   @IsNotEmpty({ message: 'La description est requise' })
   @MaxLength(255, { message: 'La description ne peut pas dépasser 255 caractères' })
   description!: string;
+
+  @ApiPropertyOptional({ description: 'Optional Group ObjectId (null if standalone)' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? null : value))
+  @IsMongoId({ message: 'Groupe invalide' })
+  groupId?: string | null;
 }
 
 export class UpdateEntryDto {
@@ -70,6 +77,12 @@ export class UpdateEntryDto {
   @IsNotEmpty({ message: 'La description ne peut pas être vide' })
   @MaxLength(255, { message: 'La description ne peut pas dépasser 255 caractères' })
   description?: string;
+
+  @ApiPropertyOptional({ description: 'Group ObjectId (or null to detach)', nullable: true })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? null : value))
+  @IsMongoId({ message: 'Groupe invalide' })
+  groupId?: string | null;
 }
 
 export class QueryEntriesDto {
@@ -91,6 +104,11 @@ export class QueryEntriesDto {
   @IsOptional()
   @IsString()
   q?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsMongoId({ message: 'Filtre groupe invalide' })
+  groupId?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

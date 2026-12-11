@@ -128,13 +128,30 @@ export class CommitImportDto {
   skipDuplicates?: boolean;
 
   @ApiPropertyOptional({
-    example: 'dep-dec-2026 [dépenses décembre 2026]',
+    example: 'Dépenses décembre 2026',
     description: 'Group name created/used for all imported dépenses',
   })
   @IsOptional()
   @IsString()
   @MaxLength(120)
   groupName?: string;
+
+  @ApiPropertyOptional({
+    example: 'Import mensuel depuis application externe',
+    description: 'Optional description for the created group',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  groupDescription?: string;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Also attach imported entries (recettes) to this group (scope=both)',
+  })
+  @IsOptional()
+  @IsBoolean()
+  includeEntriesInGroup?: boolean;
 
   @ApiPropertyOptional({
     example: '2500.000',

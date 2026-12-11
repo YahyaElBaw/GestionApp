@@ -39,9 +39,11 @@ const categoryResolution = reactive<Record<string, UnknownEntityResolution>>({})
 const defaultCategoryId = ref('');
 const groupMode = ref<'create' | 'existing'>('create');
 const groupName = ref('');
+const groupDescription = ref('');
 const groupAmount = ref('');
 const groupCreatedDate = ref(todayIsoDate());
 const targetGroupId = ref('');
+const includeEntriesInGroup = ref(false);
 const skipErrors = ref(false);
 const skipDuplicates = ref(true);
 
@@ -66,9 +68,11 @@ function initializeResolutions(b: ImportBatchItem): void {
 
   groupMode.value = 'create';
   groupName.value = b.suggestedGroupName || '';
+  groupDescription.value = '';
   groupAmount.value = b.stats.totalExtractsAmount || '0.000';
   groupCreatedDate.value = todayIsoDate();
   targetGroupId.value = groupsStore.activeItems[0]?.id ?? '';
+  includeEntriesInGroup.value = false;
 }
 
 async function runPreview(fieldMapping?: FieldMappingConfig): Promise<void> {
@@ -149,9 +153,11 @@ async function handleCommit(): Promise<void> {
         ? { targetGroupId: targetGroupId.value }
         : {
             groupName: groupName.value.trim() || undefined,
+            groupDescription: groupDescription.value.trim() || undefined,
             groupAmount: groupAmount.value.trim() || undefined,
             groupCreatedDate: groupCreatedDate.value || undefined,
           }),
+      includeEntriesInGroup: includeEntriesInGroup.value,
       skipErrors: skipErrors.value,
       skipDuplicates: skipDuplicates.value,
     });
@@ -299,12 +305,19 @@ onMounted(async () => {
         v-if="batch.stats.extracts > 0"
         class="rounded-xl border border-indigo-200 bg-indigo-50/50 p-5 space-y-4"
       >
-        <div>
-          <h2 class="text-base font-bold text-slate-900">Groupe des dépenses importées</h2>
-          <p class="mt-0.5 text-xs text-slate-600">
-            Toutes les sorties de ce fichier JSON seront regroupées dans ce Groupe (ex.
-            <span class="font-mono">dep-dec-2026 [dépenses décembre 2026]</span>).
-          </p>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Groupe des dépenses importées</h2>
+            <p class="mt-0.5 text-xs text-slate-600">
+              Toutes les sorties de ce fichier JSON seront regroupées dans ce Groupe.
+            </p>
+          </div>
+          <span
+            v-if="groupMode === 'create' && batch.suggestedGroupRef"
+            class="rounded-md border border-indigo-200 bg-white px-2.5 py-1 font-mono text-xs font-bold text-indigo-800"
+          >
+            Réf. auto : {{ batch.suggestedGroupRef }}
+          </span>
         </div>
 
         <div class="flex flex-wrap gap-4 text-sm">
@@ -330,7 +343,7 @@ onMounted(async () => {
               v-model="groupName"
               type="text"
               maxlength="120"
-              placeholder="dep-dec-2026 [dépenses décembre 2026]"
+              placeholder="Dépenses décembre 2026"
               class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
             />
           </div>
@@ -341,6 +354,18 @@ onMounted(async () => {
             <input
               v-model="groupCreatedDate"
               type="date"
+              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold uppercase text-slate-600">
+              Description du groupe (optionnel)
+            </label>
+            <input
+              v-model="groupDescription"
+              type="text"
+              maxlength="500"
+              placeholder="Ex. Import mensuel depuis application externe"
               class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
             />
           </div>
@@ -363,10 +388,22 @@ onMounted(async () => {
             class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
           >
             <option v-for="grp in groupsStore.activeItems" :key="grp.id" :value="grp.id">
-              {{ grp.name }}
+              {{ grp.ref }} — {{ grp.name }}
             </option>
           </select>
         </div>
+
+        <label
+          v-if="batch.stats.entries > 0"
+          class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer"
+        >
+          <input
+            v-model="includeEntriesInGroup"
+            type="checkbox"
+            class="h-4 w-4 rounded border-slate-300 text-indigo-600"
+          />
+          <span>Associer également les recettes (entrées) à ce groupe</span>
+        </label>
       </div>
 
       <!-- Unknown Categories Panel -->

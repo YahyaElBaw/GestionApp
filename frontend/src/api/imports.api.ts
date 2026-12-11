@@ -44,6 +44,7 @@ export interface ImportBatchItem {
   sampleTypeValues: string[];
   unknownCategories: string[];
   unknownGroups: string[];
+  suggestedGroupRef: string;
   suggestedGroupName: string;
   stats: {
     entries: number;
@@ -106,9 +107,11 @@ export async function commitImportApi(
     skipErrors?: boolean;
     skipDuplicates?: boolean;
     groupName?: string;
+    groupDescription?: string;
     groupAmount?: string;
     groupCreatedDate?: string;
     targetGroupId?: string;
+    includeEntriesInGroup?: boolean;
   },
 ): Promise<{
   batch: ImportBatchItem;

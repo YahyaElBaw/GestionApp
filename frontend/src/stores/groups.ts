@@ -8,6 +8,7 @@ import {
   fetchGroupsApi,
   updateGroupApi,
   type GroupItem,
+  type GroupScope,
 } from '../api/groups.api';
 
 export const useGroupsStore = defineStore('groups', () => {
@@ -28,6 +29,8 @@ export const useGroupsStore = defineStore('groups', () => {
 
   async function create(payload: {
     name: string;
+    description?: string;
+    scope?: GroupScope;
     createdDate?: string;
     closedAt?: string | null;
     amount?: string;
@@ -41,6 +44,8 @@ export const useGroupsStore = defineStore('groups', () => {
     id: string,
     payload: {
       name?: string;
+      description?: string;
+      scope?: GroupScope;
       createdDate?: string;
       closedAt?: string | null;
       amount?: string;

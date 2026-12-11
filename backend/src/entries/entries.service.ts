@@ -5,6 +5,8 @@ import { isFutureUtcDate, parseIsoDateToUtc, toIsoDateString } from '../common/d
 import { computeFingerprint } from '../common/fingerprint.util';
 import { fromMillimes, toPositiveMillimes } from '../common/money.util';
 import { escapeRegex, normalizeWhitespace } from '../common/text.util';
+import { GroupsService } from '../groups/groups.service';
+import { GroupDocument } from '../groups/schemas/group.schema';
 import { CreateEntryDto, QueryEntriesDto, UpdateEntryDto } from './dto/entry.dto';
 import { Entry, EntryDocument } from './schemas/entry.schema';
 
@@ -13,6 +15,7 @@ export interface EntryView {
   date: string;
   amount: string;
   description: string;
+  groupId: string | null;
   createdBy: string;
   importBatchId: string | null;
   isImported: boolean;
@@ -30,7 +33,10 @@ export interface PaginatedEntriesView {
 
 @Injectable()
 export class EntriesService {
-  constructor(@InjectModel(Entry.name) private readonly entryModel: Model<EntryDocument>) {}
+  constructor(
+    @InjectModel(Entry.name) private readonly entryModel: Model<EntryDocument>,
+    private readonly groupsService: GroupsService,
+  ) {}
 
   private parseAndValidateDate(isoDate: string): Date {
     let parsed: Date;
@@ -53,6 +59,34 @@ export class EntriesService {
         'Le montant doit être strictement supérieur à 0 (max 3 décimales)',
       );
     }
+  }
+
+  private async resolveGroupForWrite(
+    groupId: string,
+    allowAlreadyAssignedId?: string | null,
+  ): Promise<GroupDocument> {
+    const group = await this.groupsService.findByIdDoc(groupId);
+    if (!group) {
+      throw new BadRequestException('Groupe introuvable');
+    }
+    if (group.isArchived && group._id.toString() !== allowAlreadyAssignedId) {
+      throw new BadRequestException('Ce groupe est archivé et ne peut pas être sélectionné');
+    }
+    if (
+      group.closedAt !== null &&
+      group.closedAt !== undefined &&
+      group._id.toString() !== allowAlreadyAssignedId
+    ) {
+      throw new BadRequestException(
+        'Ce groupe est clôturé : impossible d’y ajouter une nouvelle entrée',
+      );
+    }
+    if (group.scope === 'extract') {
+      throw new BadRequestException(
+        'Ce groupe est réservé aux sorties uniquement. Modifiez son type pour y associer des entrées.',
+      );
+    }
+    return group;
   }
 
   async findAll(query: QueryEntriesDto): Promise<PaginatedEntriesView> {
@@ -84,6 +118,10 @@ export class EntriesService {
         $regex: escapeRegex(query.q.trim()),
         $options: 'i',
       };
+    }
+
+    if (query.groupId) {
+      match.groupId = new Types.ObjectId(query.groupId);
     }
 
     if (query.importBatchId) {
@@ -136,6 +174,8 @@ export class EntriesService {
     const date = this.parseAndValidateDate(dto.date);
     const amountMillimes = this.parseAndValidateAmount(dto.amount);
     const description = normalizeWhitespace(dto.description);
+    const group = dto.groupId ? await this.resolveGroupForWrite(dto.groupId) : null;
+
     const fingerprint = computeFingerprint(
       'entry',
       toIsoDateString(date),
@@ -147,6 +187,7 @@ export class EntriesService {
       date,
       amount: amountMillimes,
       description,
+      groupId: group ? group._id : null,
       createdBy: new Types.ObjectId(userId),
       importBatchId: null,
       fingerprint,
@@ -176,6 +217,17 @@ export class EntriesService {
     }
     if (dto.description !== undefined) {
       doc.description = normalizeWhitespace(dto.description);
+    }
+    if (dto.groupId !== undefined) {
+      if (dto.groupId === null) {
+        doc.groupId = null;
+      } else {
+        const group = await this.resolveGroupForWrite(
+          dto.groupId,
+          doc.groupId ? doc.groupId.toString() : null,
+        );
+        doc.groupId = group._id;
+      }
     }
 
     doc.fingerprint = computeFingerprint(
@@ -212,6 +264,7 @@ export class EntriesService {
       date: toIsoDateString(new Date(doc.date)),
       amount: fromMillimes(doc.amount),
       description: doc.description,
+      groupId: doc.groupId ? doc.groupId.toString() : null,
       createdBy: doc.createdBy.toString(),
       importBatchId: doc.importBatchId ? doc.importBatchId.toString() : null,
       isImported: doc.importBatchId !== null && doc.importBatchId !== undefined,

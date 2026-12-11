@@ -64,10 +64,10 @@ const FRENCH_MONTHS_FULL = [
   'décembre',
 ];
 
-export function buildDefaultBatchGroupName(
+export function buildDefaultBatchGroupInfo(
   rows: ImportPreviewRow[],
   fallbackDate = new Date(),
-): string {
+): { ref: string; name: string } {
   const firstExtractDate = rows.find((r) => r.kind === 'extract' && r.normalized.date)?.normalized
     .date;
 
@@ -82,7 +82,10 @@ export function buildDefaultBatchGroupName(
 
   const m = refDate.getUTCMonth();
   const y = refDate.getUTCFullYear();
-  return `dep-${FRENCH_MONTHS_SHORT[m]}-${y} [dépenses ${FRENCH_MONTHS_FULL[m]} ${y}]`;
+  return {
+    ref: `dep-${FRENCH_MONTHS_SHORT[m]}-${y}`,
+    name: `Dépenses ${FRENCH_MONTHS_FULL[m]} ${y}`,
+  };
 }
 
 export interface ImportBatchView {
@@ -96,6 +99,7 @@ export interface ImportBatchView {
   sampleTypeValues: string[];
   unknownCategories: string[];
   unknownGroups: string[];
+  suggestedGroupRef: string;
   suggestedGroupName: string;
   stats: {
     entries: number;
@@ -219,7 +223,8 @@ export class ImportsService {
       }
     }
 
-    const suggestedGroupName = extractsCount > 0 ? buildDefaultBatchGroupName(parsed.rows) : '';
+    const groupInfo =
+      extractsCount > 0 ? buildDefaultBatchGroupInfo(parsed.rows) : { ref: '', name: '' };
 
     const batch = await this.importBatchModel.create({
       fileName: dto.fileName.trim(),
@@ -232,7 +237,8 @@ export class ImportsService {
       rows: parsed.rows,
       unknownCategories: parsed.unknownCategories,
       unknownGroups: [],
-      suggestedGroupName,
+      suggestedGroupRef: groupInfo.ref,
+      suggestedGroupName: groupInfo.name,
       stats: {
         entries: entriesCount,
         extracts: extractsCount,
@@ -405,11 +411,19 @@ export class ImportsService {
           }
         }
 
-        // Determine the single Group for all imported dépenses in this JSON file
+        // Determine the single Group for all imported dépenses (and optionally entries) in this JSON file
         const extractRowsToImport = rowsToImport.filter((r) => r.kind === 'extract');
+        const entryRowsToImport = rowsToImport.filter((r) => r.kind === 'entry');
+        const attachEntriesToGroup = Boolean(dto.includeEntriesInGroup);
         let batchGroupObjectId: Types.ObjectId | null = null;
 
-        if (extractRowsToImport.length > 0) {
+        if (
+          extractRowsToImport.length > 0 ||
+          (attachEntriesToGroup && entryRowsToImport.length > 0)
+        ) {
+          const defaultInfo = buildDefaultBatchGroupInfo(
+            extractRowsToImport.length > 0 ? extractRowsToImport : entryRowsToImport,
+          );
           if (dto.targetGroupId && grpById.has(dto.targetGroupId)) {
             const existingTarget = grpById.get(dto.targetGroupId)!;
             if (existingTarget.closedAt !== null && existingTarget.closedAt !== undefined) {
@@ -418,11 +432,8 @@ export class ImportsService {
             batchGroupObjectId = existingTarget._id;
           } else {
             const baseGroupName =
-              normalizeWhitespace(
-                dto.groupName ||
-                  batch.suggestedGroupName ||
-                  buildDefaultBatchGroupName(extractRowsToImport),
-              ) || 'Import dépenses';
+              normalizeWhitespace(dto.groupName || batch.suggestedGroupName || defaultInfo.name) ||
+              'Import dépenses';
 
             let candidateName = baseGroupName;
             let suffix = 2;
@@ -444,14 +455,25 @@ export class ImportsService {
               groupAmountStr = fromMillimes(parsedAmt);
             }
 
+            const scope = attachEntriesToGroup && entryRowsToImport.length > 0 ? 'both' : 'extract';
+
             const createdGroup = await this.groupsService.create(
               {
                 name: candidateName,
+                description:
+                  dto.groupDescription?.trim() ||
+                  (batch.sourceLabel
+                    ? `Import JSON (${batch.sourceLabel})`
+                    : `Import JSON (${batch.fileName})`),
+                scope,
                 amount: groupAmountStr,
                 createdDate: dto.groupCreatedDate || undefined,
                 closedAt: null,
               },
               session,
+              {
+                autoRefBase: batch.suggestedGroupRef || defaultInfo.ref,
+              },
             );
             batchGroupObjectId = new Types.ObjectId(createdGroup.id);
           }
@@ -473,6 +495,7 @@ export class ImportsService {
               date,
               amount,
               description,
+              groupId: attachEntriesToGroup ? batchGroupObjectId : null,
               createdBy: actorObjectId,
               importBatchId: batch._id,
               fingerprint,
@@ -683,6 +706,7 @@ export class ImportsService {
       sampleTypeValues: doc.sampleTypeValues ?? [],
       unknownCategories: doc.unknownCategories ?? [],
       unknownGroups: doc.unknownGroups ?? [],
+      suggestedGroupRef: doc.suggestedGroupRef ?? '',
       suggestedGroupName: doc.suggestedGroupName ?? '',
       stats: {
         entries: doc.stats?.entries ?? 0,

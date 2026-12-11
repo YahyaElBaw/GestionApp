@@ -1,18 +1,32 @@
 import { http } from './http';
 
+export type GroupScope = 'extract' | 'entry' | 'both';
+
 export interface GroupItem {
   id: string;
+  ref: string;
   name: string;
+  description: string;
+  scope: GroupScope;
   createdDate: string;
   closedAt: string | null;
   isClosed: boolean;
   amount: string;
+  entriesAmount: string;
   spentAmount: string;
   remainingAmount: string;
+  entriesCount: number;
   extractsCount: number;
   isArchived: boolean;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface GroupDetailEntryItem {
+  id: string;
+  date: string;
+  description: string;
+  amount: string;
 }
 
 export interface GroupDetailExtractItem {
@@ -31,6 +45,7 @@ export interface GroupDetailExtractItem {
 
 export interface GroupDetailResponse {
   group: GroupItem;
+  entries: GroupDetailEntryItem[];
   extracts: GroupDetailExtractItem[];
 }
 
@@ -50,6 +65,8 @@ export async function fetchGroupDetailApi(id: string): Promise<GroupDetailRespon
 
 export async function createGroupApi(payload: {
   name: string;
+  description?: string;
+  scope?: GroupScope;
   createdDate?: string;
   closedAt?: string | null;
   amount?: string;
@@ -62,6 +79,8 @@ export async function updateGroupApi(
   id: string,
   payload: {
     name?: string;
+    description?: string;
+    scope?: GroupScope;
     createdDate?: string;
     closedAt?: string | null;
     amount?: string;

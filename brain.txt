@@ -72,17 +72,20 @@ categories
   isArchived (default false), createdAt, updatedAt
 
 groups
-  _id, name (unique, case-insensitive, e.g. "dep-dec-2026 [dépenses décembre 2026]"),
-  createdDate (Date), closedAt (Date | null, null = active),
-  amount (int millimes, >= 0, allocated budget/montant),
+  _id, ref (unique, auto-generated: "dep-<month>-<year>" for JSON imports
+  or "grp-<seq>-<year>" for manual groups), name (unique, case-insensitive),
+  description (optional, max 500), scope ('extract' | 'entry' | 'both',
+  default 'extract'), createdDate (Date), closedAt (Date | null, null = active),
+  amount (int millimes, >= 0, initial allocated budget/montant),
   isArchived (default false), createdAt, updatedAt
 
 entries
   _id, date (Date), amount (int millimes), description (string, max 255),
+  groupId (ObjectId -> groups | null, optional),
   createdBy (ObjectId -> users), importBatchId (ObjectId | null),
   fingerprint (string, see R10), deletedAt (Date | null),
   createdAt, updatedAt
-  indexes: { date: 1 }, { deletedAt: 1 }, { fingerprint: 1 }
+  indexes: { date: 1 }, { groupId: 1, date: 1 }, { deletedAt: 1 }, { fingerprint: 1 }
 
 extracts
   _id, date, amount (int millimes), description,
@@ -486,9 +489,8 @@ Decisions log:
               (@Roles('admin')) on /api/users, admin-only "Utilisateurs"
               (/users) sidebar tab, and ADMIN_EMAIL/ADMIN_PASSWORD sync
               from gitignored backend/.env.
-- 2026-12-11: Redefined Groups as sortie envelopes/batches ("Groupes de sorties")
-              with createdDate, closedAt (null = active), amount (int millimes),
-              and Mongo-aggregated spentAmount & reste (amount - spentAmount).
-              Made groupId optional (null by default) on extracts, removed group
-              column/filter from /extracts list, and linked JSON import dépenses
-              into a named Group (e.g. dep-dec-2026 [dépenses décembre 2026]).
+- 2026-12-11: Added auto-generated Group ref ("dep-<month>-<year>" for JSON
+              imports, "grp-<seq>-<year>" for manual groups), optional Group
+              description, Group scope ('extract' | 'entry' | 'both'), and
+              optional groupId on entries so groups can hold sorties, entries,
+              or both (reste = amount + entriesAmount - spentAmount).

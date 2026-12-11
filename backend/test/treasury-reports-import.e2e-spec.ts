@@ -56,21 +56,27 @@ describe('Treasury, Reports, Settings & JSON Import (e2e)', () => {
       .expect(201);
     const catId = customCat.body.category.id as string;
 
-    // 2. Create a sortie group with budget amount, createdDate, and active status
+    // 2. Create a sortie group with budget amount, description, scope='both', createdDate, and auto-generated ref
     const customGrp = await agent
       .post('/api/groups')
       .send({
-        name: 'dep-dec-2026 [dépenses décembre 2026]',
+        name: 'Dépenses décembre 2026',
+        description: 'Enveloppe mensuelle',
+        scope: 'both',
         createdDate: '2026-12-01',
         amount: '1000.000',
       })
       .expect(201);
     const grpId = customGrp.body.group.id as string;
+    expect(customGrp.body.group.ref).toMatch(/^grp-\d{4}-2026$/);
     expect(customGrp.body.group).toMatchObject({
-      name: 'dep-dec-2026 [dépenses décembre 2026]',
+      name: 'Dépenses décembre 2026',
+      description: 'Enveloppe mensuelle',
+      scope: 'both',
       isClosed: false,
       closedAt: null,
       amount: '1000.000',
+      entriesAmount: '0.000',
       spentAmount: '0.000',
       remainingAmount: '1000.000',
     });
@@ -214,7 +220,8 @@ describe('Treasury, Reports, Settings & JSON Import (e2e)', () => {
       .expect(201);
 
     const batchId = previewRes.body.batch.id as string;
-    expect(previewRes.body.batch.suggestedGroupName).toContain('dep-nov-2026');
+    expect(previewRes.body.batch.suggestedGroupRef).toBe('dep-nov-2026');
+    expect(previewRes.body.batch.suggestedGroupName).toBe('Dépenses novembre 2026');
     expect(previewRes.body.batch.unknownCategories).toEqual(['Marketing Digital']);
 
     const commitRes = await agent
@@ -223,7 +230,8 @@ describe('Treasury, Reports, Settings & JSON Import (e2e)', () => {
         categoryMapping: {
           'Marketing Digital': { action: 'create', color: '#ec4899' },
         },
-        groupName: 'dep-nov-2026 [dépenses novembre 2026]',
+        groupName: 'Dépenses novembre 2026',
+        groupDescription: 'Lot importé de novembre',
         groupAmount: '2500.000',
         skipErrors: true,
         skipDuplicates: true,
@@ -237,7 +245,9 @@ describe('Treasury, Reports, Settings & JSON Import (e2e)', () => {
     const groupDetail = await agent
       .get(`/api/groups/${commitRes.body.groupId as string}`)
       .expect(200);
-    expect(groupDetail.body.group.name).toBe('dep-nov-2026 [dépenses novembre 2026]');
+    expect(groupDetail.body.group.ref).toBe('dep-nov-2026');
+    expect(groupDetail.body.group.name).toBe('Dépenses novembre 2026');
+    expect(groupDetail.body.group.description).toBe('Lot importé de novembre');
     expect(groupDetail.body.group.amount).toBe('2500.000');
     expect(groupDetail.body.group.spentAmount).toBe('1931.000');
     expect(groupDetail.body.group.remainingAmount).toBe('569.000');

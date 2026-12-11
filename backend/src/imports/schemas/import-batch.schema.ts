@@ -89,6 +89,9 @@ export class ImportBatch {
   unknownGroups!: string[];
 
   @Prop({ type: String, default: '' })
+  suggestedGroupRef!: string;
+
+  @Prop({ type: String, default: '' })
   suggestedGroupName!: string;
 
   @Prop({

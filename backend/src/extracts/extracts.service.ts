@@ -124,6 +124,11 @@ export class ExtractsService {
         'Ce groupe est clôturé : impossible d’y ajouter une nouvelle sortie',
       );
     }
+    if (group.scope === 'entry') {
+      throw new BadRequestException(
+        'Ce groupe est réservé aux entrées uniquement. Modifiez son type pour y associer des sorties.',
+      );
+    }
     return group;
   }
 
