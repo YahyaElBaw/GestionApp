@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, Model, Types } from 'mongoose';
 import { isFutureUtcDate, parseIsoDateToUtc, toIsoDateString } from '../common/date.util';
 import { computeFingerprint } from '../common/fingerprint.util';
-import { fromMillimes, toPositiveMillimes } from '../common/money.util';
+import { fromMillimes, toMillimes, toPositiveMillimes } from '../common/money.util';
 import { escapeRegex, normalizeWhitespace } from '../common/text.util';
 import { GroupsService } from '../groups/groups.service';
 import { GroupDocument } from '../groups/schemas/group.schema';
@@ -114,10 +114,25 @@ export class EntriesService {
     }
 
     if (query.q && query.q.trim().length > 0) {
-      match.description = {
-        $regex: escapeRegex(query.q.trim()),
-        $options: 'i',
+      const trimmedQ = query.q.trim();
+      const descCond = {
+        description: {
+          $regex: escapeRegex(trimmedQ),
+          $options: 'i',
+        },
       };
+      let numericMillimes: number | null = null;
+      try {
+        const parsed = toMillimes(trimmedQ.replace(/\s+/g, ''));
+        if (parsed > 0) numericMillimes = parsed;
+      } catch {
+        numericMillimes = null;
+      }
+      if (numericMillimes !== null) {
+        match.$or = [descCond, { amount: numericMillimes }];
+      } else {
+        match.description = descCond.description;
+      }
     }
 
     if (query.groupId) {

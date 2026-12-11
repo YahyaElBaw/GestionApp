@@ -71,9 +71,25 @@ async function loadEntries(): Promise<void> {
   }
 }
 
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
 function applyFilters(): void {
+  if (searchTimer) {
+    clearTimeout(searchTimer);
+    searchTimer = null;
+  }
   page.value = 1;
   void loadEntries();
+}
+
+function onSearchInput(): void {
+  if (searchTimer) {
+    clearTimeout(searchTimer);
+  }
+  searchTimer = setTimeout(() => {
+    page.value = 1;
+    void loadEntries();
+  }, 300);
 }
 
 function clearImportBatchFilter(): void {
@@ -195,8 +211,10 @@ onMounted(() => {
             <input
               v-model="filterSearch"
               type="search"
-              placeholder="Rechercher dans les descriptions..."
+              placeholder="Rechercher par description ou montant..."
               class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+              @input="onSearchInput"
+              @search="applyFilters"
               @keyup.enter="applyFilters"
             />
           </div>
