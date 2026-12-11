@@ -126,6 +126,38 @@ export class CommitImportDto {
   @IsOptional()
   @IsBoolean()
   skipDuplicates?: boolean;
+
+  @ApiPropertyOptional({
+    example: 'dep-dec-2026 [dépenses décembre 2026]',
+    description: 'Group name created/used for all imported dépenses',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  groupName?: string;
+
+  @ApiPropertyOptional({
+    example: '2500.000',
+    description: 'Optional budget amount (montant) for the created group',
+  })
+  @IsOptional()
+  @IsString()
+  groupAmount?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-12-01',
+    description: 'Optional creation date YYYY-MM-DD for the created group',
+  })
+  @IsOptional()
+  @IsString()
+  groupCreatedDate?: string;
+
+  @ApiPropertyOptional({
+    description: 'Optional existing active Group ID to attach imported dépenses to',
+  })
+  @IsOptional()
+  @IsString()
+  targetGroupId?: string;
 }
 
 export class RollbackImportDto {

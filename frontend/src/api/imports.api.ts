@@ -44,6 +44,7 @@ export interface ImportBatchItem {
   sampleTypeValues: string[];
   unknownCategories: string[];
   unknownGroups: string[];
+  suggestedGroupName: string;
   stats: {
     entries: number;
     extracts: number;
@@ -104,16 +105,22 @@ export async function commitImportApi(
     defaults?: { categoryId?: string; groupId?: string };
     skipErrors?: boolean;
     skipDuplicates?: boolean;
+    groupName?: string;
+    groupAmount?: string;
+    groupCreatedDate?: string;
+    targetGroupId?: string;
   },
 ): Promise<{
   batch: ImportBatchItem;
   importedEntries: number;
   importedExtracts: number;
+  groupId: string | null;
 }> {
   const { data } = await http.post<{
     batch: ImportBatchItem;
     importedEntries: number;
     importedExtracts: number;
+    groupId: string | null;
   }>(`/imports/${id}/commit`, payload);
   return data;
 }

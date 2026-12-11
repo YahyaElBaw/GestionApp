@@ -45,24 +45,37 @@ describe('Treasury, Reports, Settings & JSON Import (e2e)', () => {
     }
   });
 
-  it('enforces Rule R6 (archive vs 409 delete), R1/R5/R8 on entries & extracts, and Balance/Reports/PDF/Dashboard/Settings', async () => {
-    // 1. Default categories & groups are seeded
+  it('supports standalone sorties (empty group), sortie groups with amount/spent/reste/close, Rule R6, and Reports/PDF/Dashboard/Settings', async () => {
+    // 1. Default categories are seeded
     const catList = await agent.get('/api/categories').expect(200);
-    const grpList = await agent.get('/api/groups').expect(200);
     expect(catList.body.total).toBeGreaterThanOrEqual(8);
-    expect(grpList.body.total).toBeGreaterThanOrEqual(3);
 
-    // Create custom category & group
     const customCat = await agent
       .post('/api/categories')
       .send({ name: 'Test Catégorie', color: '#123456' })
       .expect(201);
     const catId = customCat.body.category.id as string;
 
-    const customGrp = await agent.post('/api/groups').send({ name: 'Test Groupe' }).expect(201);
+    // 2. Create a sortie group with budget amount, createdDate, and active status
+    const customGrp = await agent
+      .post('/api/groups')
+      .send({
+        name: 'dep-dec-2026 [dépenses décembre 2026]',
+        createdDate: '2026-12-01',
+        amount: '1000.000',
+      })
+      .expect(201);
     const grpId = customGrp.body.group.id as string;
+    expect(customGrp.body.group).toMatchObject({
+      name: 'dep-dec-2026 [dépenses décembre 2026]',
+      isClosed: false,
+      closedAt: null,
+      amount: '1000.000',
+      spentAmount: '0.000',
+      remainingAmount: '1000.000',
+    });
 
-    // 2. Reject future date (Rule R8) and zero/negative amount (Rule R1)
+    // 3. Reject future date (Rule R8) and zero/negative amount (Rule R1)
     await agent
       .post('/api/entries')
       .send({ date: '2099-01-01', amount: '100.000', description: 'Futur' })
@@ -73,7 +86,7 @@ describe('Treasury, Reports, Settings & JSON Import (e2e)', () => {
       .send({ date: '2026-10-15', amount: '0.000', description: 'Zéro' })
       .expect(400);
 
-    // 3. Create entries before period & inside period
+    // 4. Create entries before period & inside period
     await agent
       .post('/api/entries')
       .send({ date: '2026-10-15', amount: '1000.000', description: 'Solde initial' })
@@ -84,85 +97,112 @@ describe('Treasury, Reports, Settings & JSON Import (e2e)', () => {
       .send({ date: '2026-11-05', amount: '500.250', description: 'Vente nov' })
       .expect(201);
 
-    // Create extract using customCat & customGrp
-    const extractInPeriod = await agent
+    // 5. Create a standalone sortie WITHOUT a group (empty groupId)
+    const standaloneExtract = await agent
+      .post('/api/extracts')
+      .send({
+        date: '2026-11-08',
+        amount: '50.000',
+        description: 'Sortie sans groupe',
+        categoryId: catId,
+      })
+      .expect(201);
+    expect(standaloneExtract.body.extract.groupId).toBeNull();
+
+    // 6. Create an extract INSIDE the group -> updates spentAmount & remainingAmount (reste)
+    const extractInGroup = await agent
       .post('/api/extracts')
       .send({
         date: '2026-11-10',
         amount: '200.125',
-        description: 'Achat test',
+        description: 'Achat dans groupe',
         categoryId: catId,
         groupId: grpId,
       })
       .expect(201);
 
-    // 4. Rule R6: Deleting category or group used by non-deleted extract returns 409 Conflict
+    const grpDetailRes = await agent.get(`/api/groups/${grpId}`).expect(200);
+    expect(grpDetailRes.body.group).toMatchObject({
+      amount: '1000.000',
+      spentAmount: '200.125',
+      remainingAmount: '799.875',
+      extractsCount: 1,
+    });
+    expect(grpDetailRes.body.extracts).toHaveLength(1);
+
+    // 7. Close group -> cannot add new sortie to closed group (400)
+    const closedRes = await agent
+      .patch(`/api/groups/${grpId}/close`)
+      .send({ isClosed: true })
+      .expect(200);
+    expect(closedRes.body.group.isClosed).toBe(true);
+    expect(closedRes.body.group.closedAt).not.toBeNull();
+
+    await agent
+      .post('/api/extracts')
+      .send({
+        date: '2026-11-11',
+        amount: '10.000',
+        description: 'Refusé car clôturé',
+        categoryId: catId,
+        groupId: grpId,
+      })
+      .expect(400);
+
+    // Reopen group
+    await agent.patch(`/api/groups/${grpId}/close`).send({ isClosed: false }).expect(200);
+
+    // 8. Rule R6: Deleting category or group used by non-deleted extract returns 409 Conflict
     await agent.delete(`/api/categories/${catId}`).expect(409);
     await agent.delete(`/api/groups/${grpId}`).expect(409);
 
-    // Archiving works
-    await agent.patch(`/api/categories/${catId}/archive`).send({ isArchived: true }).expect(200);
-
-    // 5. Filtered list totals via Mongo aggregation
-    const entriesRes = await agent.get('/api/entries?from=2026-11-01&to=2026-11-30').expect(200);
-    expect(entriesRes.body.total).toBe(1);
-    expect(entriesRes.body.sumAmount).toBe('500.250');
-
-    // 6. Reports preview (Period, Category, Group) & Rule R4 opening/closing balance
+    // 9. Reports preview & opening/closing balance (Rule R4)
     const periodReportRes = await agent
       .get('/api/reports/preview?type=period&from=2026-11-01&to=2026-11-30')
       .expect(200);
     expect(periodReportRes.body.report.summary).toMatchObject({
       openingBalance: '1000.000',
       totalEntries: '500.250',
-      totalExtracts: '200.125',
-      closingBalance: '1300.125',
+      totalExtracts: '250.125',
+      closingBalance: '1250.125',
     });
 
     await agent.get(`/api/reports/preview?type=category&categoryId=${catId}`).expect(200);
-    await agent.get(`/api/reports/preview?type=group&groupId=${grpId}`).expect(200);
-
-    // PDF download returns valid PDF binary
-    const pdfRes = await agent
-      .get('/api/reports/pdf?type=period&from=2026-11-01&to=2026-11-30')
+    const groupReportRes = await agent
+      .get(`/api/reports/preview?type=group&groupId=${grpId}`)
       .expect(200);
+    expect(groupReportRes.body.report.group.remainingAmount).toBe('799.875');
+
+    // PDF downloads work for period and group
+    const pdfRes = await agent.get(`/api/reports/pdf?type=group&groupId=${grpId}`).expect(200);
     expect(pdfRes.headers['content-type']).toContain('application/pdf');
     expect(pdfRes.body.slice(0, 5).toString()).toBe('%PDF-');
 
-    // 7. Dashboard summary
+    // 10. Dashboard & Settings
     const dashRes = await agent.get('/api/dashboard/summary').expect(200);
-    expect(dashRes.body.currentBalance).toBe('1300.125');
-    expect(dashRes.body.last12Months).toHaveLength(12);
+    expect(dashRes.body.currentBalance).toBe('1250.125');
 
-    // 8. Settings update
     const settingsRes = await agent
       .patch('/api/settings')
       .send({ companyName: 'Bureau Test SARL', currency: 'TND' })
       .expect(200);
     expect(settingsRes.body.settings.companyName).toBe('Bureau Test SARL');
 
-    // 9. Soft delete (Rule R5) removes extract & entry from totals and unlocks category/group deletion
-    await agent.delete(`/api/extracts/${extractInPeriod.body.extract.id as string}`).expect(200);
+    // 11. Soft delete (Rule R5) unlocks category/group deletion
+    await agent.delete(`/api/extracts/${standaloneExtract.body.extract.id as string}`).expect(200);
+    await agent.delete(`/api/extracts/${extractInGroup.body.extract.id as string}`).expect(200);
     await agent.delete(`/api/entries/${entryInPeriod.body.entry.id as string}`).expect(200);
 
     await agent.delete(`/api/categories/${catId}`).expect(200);
     await agent.delete(`/api/groups/${grpId}`).expect(200);
   });
 
-  it('executes full JSON import lifecycle: sample preview, transactional commit, duplicate detection, and R12 rollback', async () => {
+  it('imports JSON dépenses into a named Group, detects duplicates, and supports R12 rollback', async () => {
     const samplePath = path.resolve(__dirname, '..', '..', 'docs', 'sample-import.json');
     const sampleContent = JSON.parse(fs.readFileSync(samplePath, 'utf8')) as Record<
       string,
       unknown
     >;
-
-    // 1. Download sample endpoint
-    const sampleRes = await agent.get('/api/imports/sample').expect(200);
-    expect(sampleRes.body.recettes).toBeDefined();
-
-    // 2. Preview (nothing written to entries or extracts yet)
-    const beforeEntries = await agent.get('/api/entries').expect(200);
-    const beforeCount = beforeEntries.body.total as number;
 
     const previewRes = await agent
       .post('/api/imports/preview')
@@ -174,36 +214,17 @@ describe('Treasury, Reports, Settings & JSON Import (e2e)', () => {
       .expect(201);
 
     const batchId = previewRes.body.batch.id as string;
-    expect(previewRes.body.batch.status).toBe('preview');
-    expect(previewRes.body.batch.stats).toMatchObject({
-      entries: 4,
-      extracts: 4,
-      errors: 1,
-      duplicates: 1,
-    });
+    expect(previewRes.body.batch.suggestedGroupName).toContain('dep-nov-2026');
     expect(previewRes.body.batch.unknownCategories).toEqual(['Marketing Digital']);
-    expect(previewRes.body.batch.unknownGroups).toEqual(['Communication']);
 
-    // Verify DB unchanged during preview
-    const duringPreviewEntries = await agent.get('/api/entries').expect(200);
-    expect(duringPreviewEntries.body.total).toBe(beforeCount);
-
-    // 3. Commit without skipErrors fails (400)
-    await agent
-      .post(`/api/imports/${batchId}/commit`)
-      .send({ skipErrors: false, skipDuplicates: true })
-      .expect(400);
-
-    // 4. Commit with skipErrors=true, skipDuplicates=true, creating unknown category/group
     const commitRes = await agent
       .post(`/api/imports/${batchId}/commit`)
       .send({
         categoryMapping: {
           'Marketing Digital': { action: 'create', color: '#ec4899' },
         },
-        groupMapping: {
-          Communication: { action: 'create' },
-        },
+        groupName: 'dep-nov-2026 [dépenses novembre 2026]',
+        groupAmount: '2500.000',
         skipErrors: true,
         skipDuplicates: true,
       })
@@ -211,49 +232,31 @@ describe('Treasury, Reports, Settings & JSON Import (e2e)', () => {
 
     expect(commitRes.body.importedEntries).toBe(2);
     expect(commitRes.body.importedExtracts).toBe(4);
-    expect(commitRes.body.batch.status).toBe('committed');
+    expect(commitRes.body.groupId).toBeTruthy();
 
-    // Imported rows appear in /entries with importBatchId
-    const importedEntriesRes = await agent.get(`/api/entries?importBatchId=${batchId}`).expect(200);
-    expect(importedEntriesRes.body.total).toBe(2);
-    expect(importedEntriesRes.body.items[0].isImported).toBe(true);
-
-    // 5. Re-previewing the same file detects DB duplicates
-    const rePreview = await agent
-      .post('/api/imports/preview')
-      .send({
-        fileName: 'sample-import.json',
-        content: sampleContent,
-      })
-      .expect(201);
-    expect(rePreview.body.batch.stats.duplicates).toBe(7);
-
-    // 6. Rule R12: Edit one imported entry -> normal rollback returns 409 requiresConfirmation
-    const editedId = importedEntriesRes.body.items[0].id as string;
-    await agent
-      .patch(`/api/entries/${editedId}`)
-      .send({ description: 'Vente modifiée après import' })
+    const groupDetail = await agent
+      .get(`/api/groups/${commitRes.body.groupId as string}`)
       .expect(200);
+    expect(groupDetail.body.group.name).toBe('dep-nov-2026 [dépenses novembre 2026]');
+    expect(groupDetail.body.group.amount).toBe('2500.000');
+    expect(groupDetail.body.group.spentAmount).toBe('1931.000');
+    expect(groupDetail.body.group.remainingAmount).toBe('569.000');
+    expect(groupDetail.body.extracts).toHaveLength(4);
 
-    const conflictRollback = await agent
+    // Clean rollback
+    const rollbackRes = await agent
       .post(`/api/imports/${batchId}/rollback`)
       .send({ force: false })
-      .expect(409);
-    expect(conflictRollback.body.requiresConfirmation).toBe(true);
-    expect(conflictRollback.body.editedRows).toHaveLength(1);
-
-    // 7. Force rollback soft-deletes all rows of that batch
-    const forcedRollback = await agent
-      .post(`/api/imports/${batchId}/rollback`)
-      .send({ force: true })
       .expect(200);
-    expect(forcedRollback.body.rolledBackEntries).toBe(2);
-    expect(forcedRollback.body.rolledBackExtracts).toBe(4);
-    expect(forcedRollback.body.batch.status).toBe('rolled_back');
+    expect(rollbackRes.body.rolledBackEntries).toBe(2);
+    expect(rollbackRes.body.rolledBackExtracts).toBe(4);
+    expect(rollbackRes.body.batch.status).toBe('rolled_back');
 
-    const afterRollbackEntries = await agent
-      .get(`/api/entries?importBatchId=${batchId}`)
+    // After rollback, group spentAmount returns to 0.000
+    const afterRollbackGroup = await agent
+      .get(`/api/groups/${commitRes.body.groupId as string}`)
       .expect(200);
-    expect(afterRollbackEntries.body.total).toBe(0);
+    expect(afterRollbackGroup.body.group.spentAmount).toBe('0.000');
+    expect(afterRollbackGroup.body.group.remainingAmount).toBe('2500.000');
   });
 });

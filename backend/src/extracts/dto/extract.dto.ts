@@ -46,9 +46,11 @@ export class CreateExtractDto {
   @IsMongoId({ message: 'Catégorie invalide' })
   categoryId!: string;
 
-  @ApiProperty({ description: 'Group ObjectId' })
+  @ApiPropertyOptional({ description: 'Optional Group ObjectId (null if not in a group)' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? null : value))
   @IsMongoId({ message: 'Groupe invalide' })
-  groupId!: string;
+  groupId?: string | null;
 }
 
 export class UpdateExtractDto {
@@ -85,10 +87,11 @@ export class UpdateExtractDto {
   @IsMongoId({ message: 'Catégorie invalide' })
   categoryId?: string;
 
-  @ApiPropertyOptional({ description: 'Group ObjectId' })
+  @ApiPropertyOptional({ description: 'Group ObjectId (or null to detach)', nullable: true })
   @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? null : value))
   @IsMongoId({ message: 'Groupe invalide' })
-  groupId?: string;
+  groupId?: string | null;
 }
 
 export class QueryExtractsDto {

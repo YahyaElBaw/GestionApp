@@ -16,7 +16,6 @@ import Modal from '../components/Modal.vue';
 import MoneyInput from '../components/MoneyInput.vue';
 import MoneyText from '../components/MoneyText.vue';
 import { useCategoriesStore } from '../stores/categories';
-import { useGroupsStore } from '../stores/groups';
 import { useToastStore } from '../stores/toast';
 import { formatDateDisplay, todayIsoDate } from '../utils/date';
 import { toPositiveMillimes } from '../utils/money';
@@ -24,7 +23,6 @@ import { toPositiveMillimes } from '../utils/money';
 const route = useRoute();
 const router = useRouter();
 const categoriesStore = useCategoriesStore();
-const groupsStore = useGroupsStore();
 const toastStore = useToastStore();
 
 const items = ref<ExtractItem[]>([]);
@@ -38,7 +36,6 @@ const filterFrom = ref('');
 const filterTo = ref('');
 const filterSearch = ref('');
 const filterCategoryId = ref('');
-const filterGroupId = ref('');
 const filterImportBatchId = ref(
   typeof route.query.importBatchId === 'string' ? route.query.importBatchId : '',
 );
@@ -50,7 +47,6 @@ const formDate = ref(todayIsoDate());
 const formAmount = ref('');
 const formDescription = ref('');
 const formCategoryId = ref('');
-const formGroupId = ref('');
 const formError = ref<string | null>(null);
 const saving = ref(false);
 
@@ -63,10 +59,6 @@ const selectableCategories = computed(() =>
   categoriesStore.items.filter((c) => !c.isArchived || c.id === editingExtract.value?.categoryId),
 );
 
-const selectableGroups = computed(() =>
-  groupsStore.items.filter((g) => !g.isArchived || g.id === editingExtract.value?.groupId),
-);
-
 async function loadExtracts(): Promise<void> {
   loading.value = true;
   try {
@@ -75,7 +67,6 @@ async function loadExtracts(): Promise<void> {
       to: filterTo.value || undefined,
       q: filterSearch.value || undefined,
       categoryId: filterCategoryId.value || undefined,
-      groupId: filterGroupId.value || undefined,
       importBatchId: filterImportBatchId.value || undefined,
       page: page.value,
       limit: limit.value,
@@ -112,7 +103,6 @@ function openCreate(): void {
   formAmount.value = '';
   formDescription.value = '';
   formCategoryId.value = categoriesStore.activeItems[0]?.id ?? '';
-  formGroupId.value = groupsStore.activeItems[0]?.id ?? '';
   formError.value = null;
   modalOpen.value = true;
 }
@@ -123,7 +113,6 @@ function openEdit(item: ExtractItem): void {
   formAmount.value = item.amount;
   formDescription.value = item.description;
   formCategoryId.value = item.categoryId;
-  formGroupId.value = item.groupId;
   formError.value = null;
   modalOpen.value = true;
 }
@@ -131,9 +120,8 @@ function openEdit(item: ExtractItem): void {
 async function handleSave(): Promise<void> {
   formError.value = null;
   const description = formDescription.value.trim();
-  if (!formDate.value || !description || !formCategoryId.value || !formGroupId.value) {
-    formError.value =
-      'Veuillez remplir la date, le montant, la description, la catégorie et le groupe.';
+  if (!formDate.value || !description || !formCategoryId.value) {
+    formError.value = 'Veuillez remplir la date, le montant, la description et la catégorie.';
     return;
   }
 
@@ -152,7 +140,6 @@ async function handleSave(): Promise<void> {
         amount: formAmount.value,
         description,
         categoryId: formCategoryId.value,
-        groupId: formGroupId.value,
       });
       toastStore.success('Sortie mise à jour.');
     } else {
@@ -161,7 +148,7 @@ async function handleSave(): Promise<void> {
         amount: formAmount.value,
         description,
         categoryId: formCategoryId.value,
-        groupId: formGroupId.value,
+        groupId: null,
       });
       toastStore.success('Sortie enregistrée.');
     }
@@ -190,7 +177,7 @@ async function handleDelete(): Promise<void> {
 }
 
 onMounted(async () => {
-  await Promise.all([categoriesStore.load(true), groupsStore.load(true), loadExtracts()]);
+  await Promise.all([categoriesStore.load(true), loadExtracts()]);
 });
 </script>
 
@@ -199,9 +186,7 @@ onMounted(async () => {
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h1 class="text-2xl font-bold text-slate-900">Sorties</h1>
-        <p class="mt-1 text-sm text-slate-500">
-          Décaissements et dépenses classés par catégorie et par groupe.
-        </p>
+        <p class="mt-1 text-sm text-slate-500">Décaissements et dépenses classés par catégorie.</p>
       </div>
       <button
         type="button"
@@ -216,7 +201,7 @@ onMounted(async () => {
     <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
       <DateRangePicker v-model:from="filterFrom" v-model:to="filterTo" @change="applyFilters" />
 
-      <div class="grid gap-3 sm:grid-cols-3 lg:grid-cols-4 items-end">
+      <div class="grid gap-3 sm:grid-cols-3 items-end">
         <div>
           <label class="block text-xs font-medium text-slate-600">Catégorie</label>
           <select
@@ -231,21 +216,7 @@ onMounted(async () => {
           </select>
         </div>
 
-        <div>
-          <label class="block text-xs font-medium text-slate-600">Groupe</label>
-          <select
-            v-model="filterGroupId"
-            class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
-            @change="applyFilters"
-          >
-            <option value="">Tous les groupes</option>
-            <option v-for="grp in groupsStore.items" :key="grp.id" :value="grp.id">
-              {{ grp.name }}{{ grp.isArchived ? ' (archivé)' : '' }}
-            </option>
-          </select>
-        </div>
-
-        <div class="sm:col-span-1 lg:col-span-2 flex items-end gap-2">
+        <div class="sm:col-span-2 flex items-end gap-2">
           <div class="flex-1">
             <label class="block text-xs font-medium text-slate-600">Recherche</label>
             <input
@@ -308,7 +279,6 @@ onMounted(async () => {
             <th class="px-6 py-3.5">Date</th>
             <th class="px-6 py-3.5">Description</th>
             <th class="px-6 py-3.5">Catégorie</th>
-            <th class="px-6 py-3.5">Groupe</th>
             <th class="px-6 py-3.5 text-right">Montant</th>
             <th class="px-6 py-3.5 text-right">Actions</th>
           </tr>
@@ -340,15 +310,6 @@ onMounted(async () => {
                   (archivé)
                 </span>
               </div>
-              <span v-else class="text-slate-400">—</span>
-            </td>
-            <td class="whitespace-nowrap px-6 py-4 text-slate-700">
-              <template v-if="item.group">
-                {{ item.group.name }}
-                <span v-if="item.group.isArchived" class="text-xs italic text-amber-700">
-                  (archivé)
-                </span>
-              </template>
               <span v-else class="text-slate-400">—</span>
             </td>
             <td class="whitespace-nowrap px-6 py-4 text-right font-semibold text-rose-700">
@@ -429,38 +390,19 @@ onMounted(async () => {
           />
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label for="ext-cat" class="block text-sm font-medium text-slate-700">
-              Catégorie
-            </label>
-            <select
-              id="ext-cat"
-              v-model="formCategoryId"
-              required
-              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
-            >
-              <option value="" disabled>Choisir une catégorie...</option>
-              <option v-for="cat in selectableCategories" :key="cat.id" :value="cat.id">
-                {{ cat.name }}{{ cat.isArchived ? ' (archivé)' : '' }}
-              </option>
-            </select>
-          </div>
-
-          <div>
-            <label for="ext-grp" class="block text-sm font-medium text-slate-700"> Groupe </label>
-            <select
-              id="ext-grp"
-              v-model="formGroupId"
-              required
-              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
-            >
-              <option value="" disabled>Choisir un groupe...</option>
-              <option v-for="grp in selectableGroups" :key="grp.id" :value="grp.id">
-                {{ grp.name }}{{ grp.isArchived ? ' (archivé)' : '' }}
-              </option>
-            </select>
-          </div>
+        <div>
+          <label for="ext-cat" class="block text-sm font-medium text-slate-700"> Catégorie </label>
+          <select
+            id="ext-cat"
+            v-model="formCategoryId"
+            required
+            class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+          >
+            <option value="" disabled>Choisir une catégorie...</option>
+            <option v-for="cat in selectableCategories" :key="cat.id" :value="cat.id">
+              {{ cat.name }}{{ cat.isArchived ? ' (archivé)' : '' }}
+            </option>
+          </select>
         </div>
 
         <div class="flex items-center justify-end gap-3 pt-2">

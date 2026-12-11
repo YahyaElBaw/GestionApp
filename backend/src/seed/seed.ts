@@ -26,15 +26,23 @@ async function runSeed() {
     await usersService.ensureDefaultAdmin();
     await usersService.ensureConfiguredAdmin();
     await categoriesService.ensureDefaultCategories();
-    await groupsService.ensureDefaultGroups();
 
-    logger.log('Base seed verified (users, default categories, default groups).');
+    logger.log('Base seed verified (users, default categories).');
 
     if (isDemo) {
       const users = await usersService.findAll();
       const actorId = new Types.ObjectId(users.items[0].id);
       const categories = (await categoriesService.findAll(false)).items;
-      const groups = (await groupsService.findAll(false)).items;
+
+      let existingGroups = (await groupsService.findAll(true)).items;
+      if (existingGroups.length === 0) {
+        const createdGroup = await groupsService.create({
+          name: 'dep-dec-2026 [dépenses décembre 2026]',
+          amount: '6000.000',
+        });
+        existingGroups = [createdGroup];
+      }
+      const demoGroupId = new Types.ObjectId(existingGroups[0].id);
 
       const today = new Date();
       const demoEntries: Array<Partial<Entry>> = [];
@@ -83,8 +91,6 @@ async function runSeed() {
 
       const findCatId = (name: string) =>
         new Types.ObjectId((categories.find((c) => c.name === name) ?? categories[0]).id);
-      const findGrpId = (name: string) =>
-        new Types.ObjectId((groups.find((g) => g.name === name) ?? groups[0]).id);
 
       for (let monthOffset = 0; monthOffset < 6; monthOffset++) {
         const year = today.getUTCFullYear();
@@ -125,7 +131,7 @@ async function runSeed() {
             amount: tpl.amount,
             description: tpl.desc,
             categoryId: findCatId(tpl.cat),
-            groupId: findGrpId(tpl.grp),
+            groupId: monthOffset === 0 ? demoGroupId : null,
             createdBy: actorId,
             importBatchId: null,
             fingerprint: computeFingerprint('extract', iso, tpl.amount, tpl.desc),

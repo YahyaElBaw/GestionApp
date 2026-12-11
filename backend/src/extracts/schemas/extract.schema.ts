@@ -25,8 +25,8 @@ export class Extract {
   @Prop({ type: Types.ObjectId, ref: 'Category', required: true })
   categoryId!: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'Group', required: true })
-  groupId!: Types.ObjectId;
+  @Prop({ type: Types.ObjectId, ref: 'Group', default: null })
+  groupId!: Types.ObjectId | null;
 
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   createdBy!: Types.ObjectId;

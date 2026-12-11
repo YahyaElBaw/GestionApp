@@ -583,22 +583,30 @@ export class PdfService {
 
     const summaryBox: Content = {
       table: {
-        widths: ['*', '*', '*'],
+        widths: ['*', '*', '*', '*'],
         body: [
           [
-            { text: 'Total du groupe', style: 'tableHeader' },
-            { text: 'Total sorties (période)', style: 'tableHeader' },
+            { text: 'Montant du groupe', style: 'tableHeader' },
+            { text: 'Total dépensé', style: 'tableHeader' },
+            { text: 'Reste', style: 'tableHeader' },
             { text: 'Part des sorties', style: 'tableHeader' },
           ],
           [
             {
-              text: formatTND(report.summary.totalGroupExtractsMillimes, currency),
+              text: formatTND(report.group.amountMillimes, currency),
               alignment: 'right',
               bold: true,
             },
             {
-              text: formatTND(report.summary.allPeriodExtractsMillimes, currency),
+              text: formatTND(report.summary.totalGroupExtractsMillimes, currency),
               alignment: 'right',
+              color: '#be123c',
+              bold: true,
+            },
+            {
+              text: formatTND(report.group.remainingAmountMillimes, currency),
+              alignment: 'right',
+              bold: true,
             },
             {
               text: formatPercent(report.summary.percentageOfAllExtracts),

@@ -23,6 +23,7 @@ export interface ExtractGroupSummary {
   id: string;
   name: string;
   isArchived: boolean;
+  isClosed: boolean;
 }
 
 export interface ExtractView {
@@ -32,7 +33,7 @@ export interface ExtractView {
   description: string;
   categoryId: string;
   category: ExtractCategorySummary | null;
-  groupId: string;
+  groupId: string | null;
   group: ExtractGroupSummary | null;
   createdBy: string;
   importBatchId: string | null;
@@ -105,7 +106,7 @@ export class ExtractsService {
 
   private async resolveGroupForWrite(
     groupId: string,
-    allowAlreadyAssignedId?: string,
+    allowAlreadyAssignedId?: string | null,
   ): Promise<GroupDocument> {
     const group = await this.groupsService.findByIdDoc(groupId);
     if (!group) {
@@ -113,6 +114,15 @@ export class ExtractsService {
     }
     if (group.isArchived && group._id.toString() !== allowAlreadyAssignedId) {
       throw new BadRequestException('Ce groupe est archivé et ne peut pas être sélectionné');
+    }
+    if (
+      group.closedAt !== null &&
+      group.closedAt !== undefined &&
+      group._id.toString() !== allowAlreadyAssignedId
+    ) {
+      throw new BadRequestException(
+        'Ce groupe est clôturé : impossible d’y ajouter une nouvelle sortie',
+      );
     }
     return group;
   }
@@ -225,7 +235,7 @@ export class ExtractsService {
     const amountMillimes = this.parseAndValidateAmount(dto.amount);
     const description = normalizeWhitespace(dto.description);
     const category = await this.resolveCategoryForWrite(dto.categoryId);
-    const group = await this.resolveGroupForWrite(dto.groupId);
+    const group = dto.groupId ? await this.resolveGroupForWrite(dto.groupId) : null;
 
     const fingerprint = computeFingerprint(
       'extract',
@@ -239,7 +249,7 @@ export class ExtractsService {
       amount: amountMillimes,
       description,
       categoryId: category._id,
-      groupId: group._id,
+      groupId: group ? group._id : null,
       createdBy: new Types.ObjectId(userId),
       importBatchId: null,
       fingerprint,
@@ -277,10 +287,18 @@ export class ExtractsService {
       doc.categoryId = category._id;
     }
 
-    let group = await this.groupsService.findByIdDoc(doc.groupId.toString());
+    let group = doc.groupId ? await this.groupsService.findByIdDoc(doc.groupId.toString()) : null;
     if (dto.groupId !== undefined) {
-      group = await this.resolveGroupForWrite(dto.groupId, doc.groupId.toString());
-      doc.groupId = group._id;
+      if (dto.groupId === null) {
+        doc.groupId = null;
+        group = null;
+      } else {
+        group = await this.resolveGroupForWrite(
+          dto.groupId,
+          doc.groupId ? doc.groupId.toString() : null,
+        );
+        doc.groupId = group._id;
+      }
     }
 
     doc.fingerprint = computeFingerprint(
@@ -341,12 +359,13 @@ export class ExtractsService {
             isArchived: category.isArchived,
           }
         : null,
-      groupId: doc.groupId.toString(),
+      groupId: doc.groupId ? doc.groupId.toString() : null,
       group: group
         ? {
             id: group._id.toString(),
             name: group.name,
             isArchived: group.isArchived,
+            isClosed: group.closedAt !== null && group.closedAt !== undefined,
           }
         : null,
       createdBy: doc.createdBy.toString(),

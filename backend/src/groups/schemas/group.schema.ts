@@ -5,11 +5,29 @@ export type GroupDocument = HydratedDocument<Group>;
 
 @Schema({ timestamps: true, collection: 'groups' })
 export class Group {
-  @Prop({ required: true, trim: true, maxlength: 80 })
+  @Prop({ required: true, trim: true, maxlength: 120 })
   name!: string;
 
   @Prop({ required: true, unique: true, lowercase: true, trim: true })
   nameLower!: string;
+
+  @Prop({ type: Date, required: true, default: () => new Date() })
+  createdDate!: Date;
+
+  @Prop({ type: Date, default: null })
+  closedAt!: Date | null;
+
+  @Prop({
+    type: Number,
+    required: true,
+    default: 0,
+    min: 0,
+    validate: {
+      validator: (v: number) => Number.isInteger(v) && v >= 0,
+      message: 'Group amount must be a non-negative integer in millimes',
+    },
+  })
+  amount!: number;
 
   @Prop({ default: false })
   isArchived!: boolean;
@@ -19,3 +37,5 @@ export class Group {
 }
 
 export const GroupSchema = SchemaFactory.createForClass(Group);
+GroupSchema.index({ createdDate: -1 });
+GroupSchema.index({ closedAt: 1 });

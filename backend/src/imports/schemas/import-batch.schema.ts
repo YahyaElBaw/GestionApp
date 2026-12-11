@@ -88,6 +88,9 @@ export class ImportBatch {
   @Prop({ type: [String], default: [] })
   unknownGroups!: string[];
 
+  @Prop({ type: String, default: '' })
+  suggestedGroupName!: string;
+
   @Prop({
     type: MongooseSchema.Types.Mixed,
     default: () => ({

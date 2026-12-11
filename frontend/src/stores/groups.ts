@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import {
   archiveGroupApi,
+  closeGroupApi,
   createGroupApi,
   deleteGroupApi,
   fetchGroupsApi,
@@ -13,7 +14,7 @@ export const useGroupsStore = defineStore('groups', () => {
   const items = ref<GroupItem[]>([]);
   const loading = ref(false);
 
-  const activeItems = computed(() => items.value.filter((g) => !g.isArchived));
+  const activeItems = computed(() => items.value.filter((g) => !g.isArchived && !g.isClosed));
 
   async function load(includeArchived = true): Promise<void> {
     loading.value = true;
@@ -25,14 +26,33 @@ export const useGroupsStore = defineStore('groups', () => {
     }
   }
 
-  async function create(payload: { name: string }): Promise<GroupItem> {
+  async function create(payload: {
+    name: string;
+    createdDate?: string;
+    closedAt?: string | null;
+    amount?: string;
+  }): Promise<GroupItem> {
     const created = await createGroupApi(payload);
     await load(true);
     return created;
   }
 
-  async function update(id: string, payload: { name?: string }): Promise<GroupItem> {
+  async function update(
+    id: string,
+    payload: {
+      name?: string;
+      createdDate?: string;
+      closedAt?: string | null;
+      amount?: string;
+    },
+  ): Promise<GroupItem> {
     const updated = await updateGroupApi(id, payload);
+    await load(true);
+    return updated;
+  }
+
+  async function setClosed(id: string, isClosed: boolean): Promise<GroupItem> {
+    const updated = await closeGroupApi(id, isClosed);
     await load(true);
     return updated;
   }
@@ -55,6 +75,7 @@ export const useGroupsStore = defineStore('groups', () => {
     load,
     create,
     update,
+    setClosed,
     setArchived,
     remove,
   };

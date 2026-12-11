@@ -11,12 +11,11 @@ import * as path from 'path';
 import { CategoriesService } from '../categories/categories.service';
 import { CategoryDocument } from '../categories/schemas/category.schema';
 import { parseIsoDateToUtc, toIsoDateString } from '../common/date.util';
-import { fromMillimes } from '../common/money.util';
+import { fromMillimes, toMillimes } from '../common/money.util';
 import { normalizeKey, normalizeWhitespace } from '../common/text.util';
 import { Entry, EntryDocument } from '../entries/schemas/entry.schema';
 import { Extract, ExtractDocument } from '../extracts/schemas/extract.schema';
 import { GroupsService } from '../groups/groups.service';
-import { GroupDocument } from '../groups/schemas/group.schema';
 import {
   CommitImportDto,
   PreviewImportDto,
@@ -35,6 +34,57 @@ import {
 
 const PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
 
+const FRENCH_MONTHS_SHORT = [
+  'jan',
+  'fev',
+  'mar',
+  'avr',
+  'mai',
+  'juin',
+  'juil',
+  'aout',
+  'sep',
+  'oct',
+  'nov',
+  'dec',
+];
+
+const FRENCH_MONTHS_FULL = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+];
+
+export function buildDefaultBatchGroupName(
+  rows: ImportPreviewRow[],
+  fallbackDate = new Date(),
+): string {
+  const firstExtractDate = rows.find((r) => r.kind === 'extract' && r.normalized.date)?.normalized
+    .date;
+
+  let refDate = fallbackDate;
+  if (firstExtractDate) {
+    try {
+      refDate = parseIsoDateToUtc(firstExtractDate);
+    } catch {
+      refDate = fallbackDate;
+    }
+  }
+
+  const m = refDate.getUTCMonth();
+  const y = refDate.getUTCFullYear();
+  return `dep-${FRENCH_MONTHS_SHORT[m]}-${y} [dépenses ${FRENCH_MONTHS_FULL[m]} ${y}]`;
+}
+
 export interface ImportBatchView {
   id: string;
   fileName: string;
@@ -46,6 +96,7 @@ export interface ImportBatchView {
   sampleTypeValues: string[];
   unknownCategories: string[];
   unknownGroups: string[];
+  suggestedGroupName: string;
   stats: {
     entries: number;
     extracts: number;
@@ -98,7 +149,6 @@ export class ImportsService {
       existingGroups: grpRes.items.map((g) => ({ id: g.id, name: g.name })),
     });
 
-    // Duplicate detection against existing DB rows and within the same file (Rule R10)
     const entryFingerprints = parsed.rows
       .filter((r) => r.kind === 'entry' && r.normalized.fingerprint)
       .map((r) => r.normalized.fingerprint!);
@@ -169,6 +219,8 @@ export class ImportsService {
       }
     }
 
+    const suggestedGroupName = extractsCount > 0 ? buildDefaultBatchGroupName(parsed.rows) : '';
+
     const batch = await this.importBatchModel.create({
       fileName: dto.fileName.trim(),
       sourceLabel: dto.sourceLabel?.trim() ?? '',
@@ -179,7 +231,8 @@ export class ImportsService {
       sampleTypeValues: parsed.sampleTypeValues,
       rows: parsed.rows,
       unknownCategories: parsed.unknownCategories,
-      unknownGroups: parsed.unknownGroups,
+      unknownGroups: [],
+      suggestedGroupName,
       stats: {
         entries: entriesCount,
         extracts: extractsCount,
@@ -248,25 +301,6 @@ export class ImportsService {
     return new Types.ObjectId(createdView.id);
   }
 
-  private async ensureGroupByNameInSession(
-    rawName: string,
-    grpMapByNorm: Map<string, GroupDocument>,
-    session: ClientSession,
-  ): Promise<Types.ObjectId> {
-    const clean = normalizeWhitespace(rawName);
-    const norm = normalizeKey(clean);
-    const existing = grpMapByNorm.get(norm);
-    if (existing) {
-      return existing._id;
-    }
-    const createdView = await this.groupsService.create({ name: clean }, session);
-    const createdDoc = await this.groupsService.findByIdDoc(createdView.id, session);
-    if (createdDoc) {
-      grpMapByNorm.set(norm, createdDoc);
-    }
-    return new Types.ObjectId(createdView.id);
-  }
-
   async commit(
     id: string,
     dto: CommitImportDto,
@@ -275,6 +309,7 @@ export class ImportsService {
     batch: ImportBatchView;
     importedEntries: number;
     importedExtracts: number;
+    groupId: string | null;
   }> {
     if (!Types.ObjectId.isValid(id)) {
       throw new NotFoundException("Lot d'import introuvable");
@@ -284,6 +319,7 @@ export class ImportsService {
     let committedBatchView: ImportBatchView | null = null;
     let importedEntries = 0;
     let importedExtracts = 0;
+    let resolvedBatchGroupId: string | null = null;
 
     try {
       await session.withTransaction(async () => {
@@ -327,14 +363,14 @@ export class ImportsService {
           catById.set(c._id.toString(), c);
         }
 
-        const grpByNorm = new Map<string, GroupDocument>();
-        const grpById = new Map<string, GroupDocument>();
+        const grpById = new Map<string, (typeof allGroups)[number]>();
+        const grpByNameLower = new Map<string, (typeof allGroups)[number]>();
         for (const g of allGroups) {
-          grpByNorm.set(normalizeKey(g.name), g);
           grpById.set(g._id.toString(), g);
+          grpByNameLower.set(g.nameLower, g);
         }
 
-        // Default category ("Divers") & default group ("Exceptionnel")
+        // Default category ("Divers")
         let defaultCategoryId: Types.ObjectId;
         if (dto.defaults?.categoryId && catById.has(dto.defaults.categoryId)) {
           defaultCategoryId = catById.get(dto.defaults.categoryId)!._id;
@@ -343,17 +379,6 @@ export class ImportsService {
             'Divers',
             '#64748b',
             catByNorm,
-            session,
-          );
-        }
-
-        let defaultGroupId: Types.ObjectId;
-        if (dto.defaults?.groupId && grpById.has(dto.defaults.groupId)) {
-          defaultGroupId = grpById.get(dto.defaults.groupId)!._id;
-        } else {
-          defaultGroupId = await this.ensureGroupByNameInSession(
-            'Exceptionnel',
-            grpByNorm,
             session,
           );
         }
@@ -380,21 +405,57 @@ export class ImportsService {
           }
         }
 
-        // Resolve groupMapping for unknown group names
-        const resolvedGrpMapping = new Map<string, Types.ObjectId>();
-        const grpMappingInput: Record<string, UnknownEntityResolution> = dto.groupMapping ?? {};
-        for (const [rawKey, resolution] of Object.entries(grpMappingInput)) {
-          const normKey = normalizeKey(rawKey);
-          if (resolution.action === 'create') {
-            const newId = await this.ensureGroupByNameInSession(rawKey, grpByNorm, session);
-            resolvedGrpMapping.set(normKey, newId);
-          } else if (resolution.action === 'map' && resolution.targetId) {
-            const target = grpById.get(resolution.targetId);
-            if (!target) {
-              throw new BadRequestException(`Groupe cible introuvable pour "${rawKey}"`);
+        // Determine the single Group for all imported dépenses in this JSON file
+        const extractRowsToImport = rowsToImport.filter((r) => r.kind === 'extract');
+        let batchGroupObjectId: Types.ObjectId | null = null;
+
+        if (extractRowsToImport.length > 0) {
+          if (dto.targetGroupId && grpById.has(dto.targetGroupId)) {
+            const existingTarget = grpById.get(dto.targetGroupId)!;
+            if (existingTarget.closedAt !== null && existingTarget.closedAt !== undefined) {
+              throw new BadRequestException('Le groupe sélectionné est clôturé');
             }
-            resolvedGrpMapping.set(normKey, target._id);
+            batchGroupObjectId = existingTarget._id;
+          } else {
+            const baseGroupName =
+              normalizeWhitespace(
+                dto.groupName ||
+                  batch.suggestedGroupName ||
+                  buildDefaultBatchGroupName(extractRowsToImport),
+              ) || 'Import dépenses';
+
+            let candidateName = baseGroupName;
+            let suffix = 2;
+            while (grpByNameLower.has(candidateName.toLowerCase())) {
+              candidateName = `${baseGroupName} (${suffix++})`;
+            }
+
+            const totalExtractMillimes = extractRowsToImport.reduce(
+              (acc, r) => acc + (r.normalized.amountMillimes ?? 0),
+              0,
+            );
+
+            let groupAmountStr = fromMillimes(totalExtractMillimes);
+            if (dto.groupAmount !== undefined && dto.groupAmount.trim() !== '') {
+              const parsedAmt = toMillimes(dto.groupAmount.trim());
+              if (parsedAmt < 0) {
+                throw new BadRequestException('Le montant du groupe ne peut pas être négatif');
+              }
+              groupAmountStr = fromMillimes(parsedAmt);
+            }
+
+            const createdGroup = await this.groupsService.create(
+              {
+                name: candidateName,
+                amount: groupAmountStr,
+                createdDate: dto.groupCreatedDate || undefined,
+                closedAt: null,
+              },
+              session,
+            );
+            batchGroupObjectId = new Types.ObjectId(createdGroup.id);
           }
+          resolvedBatchGroupId = batchGroupObjectId.toString();
         }
 
         const actorObjectId = new Types.ObjectId(userId);
@@ -434,28 +495,12 @@ export class ImportsService {
               categoryId = defaultCategoryId;
             }
 
-            let groupId: Types.ObjectId;
-            if (row.normalized.matchedGroupId && grpById.has(row.normalized.matchedGroupId)) {
-              groupId = grpById.get(row.normalized.matchedGroupId)!._id;
-            } else if (row.normalized.groupName) {
-              const normGrp = normalizeKey(row.normalized.groupName);
-              const mapped = resolvedGrpMapping.get(normGrp) ?? grpByNorm.get(normGrp)?._id;
-              if (!mapped) {
-                throw new BadRequestException(
-                  `Groupe inconnu non résolu : "${row.normalized.groupName}"`,
-                );
-              }
-              groupId = mapped;
-            } else {
-              groupId = defaultGroupId;
-            }
-
             extractsToInsert.push({
               date,
               amount,
               description,
               categoryId,
-              groupId,
+              groupId: batchGroupObjectId,
               createdBy: actorObjectId,
               importBatchId: batch._id,
               fingerprint,
@@ -495,6 +540,7 @@ export class ImportsService {
       batch: committedBatchView!,
       importedEntries,
       importedExtracts,
+      groupId: resolvedBatchGroupId,
     };
   }
 
@@ -521,7 +567,6 @@ export class ImportsService {
       throw new BadRequestException('Seul un import validé peut être annulé (rollback)');
     }
 
-    // Rule R12: Check if any imported entry or extract was edited after import (updatedAt != createdAt)
     const [activeEntries, activeExtracts] = await Promise.all([
       this.entryModel.find({ importBatchId: batchPreCheck._id, deletedAt: null }).exec(),
       this.extractModel.find({ importBatchId: batchPreCheck._id, deletedAt: null }).exec(),
@@ -638,6 +683,7 @@ export class ImportsService {
       sampleTypeValues: doc.sampleTypeValues ?? [],
       unknownCategories: doc.unknownCategories ?? [],
       unknownGroups: doc.unknownGroups ?? [],
+      suggestedGroupName: doc.suggestedGroupName ?? '',
       stats: {
         entries: doc.stats?.entries ?? 0,
         extracts: doc.stats?.extracts ?? 0,

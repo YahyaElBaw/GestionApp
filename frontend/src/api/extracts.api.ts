@@ -12,11 +12,12 @@ export interface ExtractItem {
     color: string;
     isArchived: boolean;
   } | null;
-  groupId: string;
+  groupId: string | null;
   group: {
     id: string;
     name: string;
     isArchived: boolean;
+    isClosed?: boolean;
   } | null;
   createdBy: string;
   importBatchId: string | null;
@@ -68,7 +69,7 @@ export async function createExtractApi(payload: {
   amount: string;
   description: string;
   categoryId: string;
-  groupId: string;
+  groupId?: string | null;
 }): Promise<ExtractItem> {
   const { data } = await http.post<{ extract: ExtractItem }>('/extracts', payload);
   return data.extract;
@@ -81,7 +82,7 @@ export async function updateExtractApi(
     amount?: string;
     description?: string;
     categoryId?: string;
-    groupId?: string;
+    groupId?: string | null;
   },
 ): Promise<ExtractItem> {
   const { data } = await http.patch<{ extract: ExtractItem }>(`/extracts/${id}`, payload);

@@ -1,12 +1,14 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
-  Logger,
   NotFoundException,
-  OnModuleInit,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
+import { CategoryDocument } from '../categories/schemas/category.schema';
+import { isFutureUtcDate, parseIsoDateToUtc, toIsoDateString } from '../common/date.util';
+import { fromMillimes, toMillimes } from '../common/money.util';
 import { normalizeWhitespace } from '../common/text.util';
 import { Extract, ExtractDocument } from '../extracts/schemas/extract.schema';
 import { CreateGroupDto, UpdateGroupDto } from './dto/group.dto';
@@ -15,17 +17,50 @@ import { Group, GroupDocument } from './schemas/group.schema';
 export interface GroupDtoView {
   id: string;
   name: string;
+  createdDate: string;
+  closedAt: string | null;
+  isClosed: boolean;
+  amount: string;
+  spentAmount: string;
+  remainingAmount: string;
+  extractsCount: number;
   isArchived: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
 
-export const DEFAULT_GROUPS: string[] = ['Charges fixes', 'Charges variables', 'Exceptionnel'];
+export interface GroupDetailExtractItem {
+  id: string;
+  date: string;
+  description: string;
+  amount: string;
+  categoryId: string;
+  category: {
+    id: string;
+    name: string;
+    color: string;
+    isArchived: boolean;
+  } | null;
+}
+
+export interface GroupDetailView {
+  group: GroupDtoView;
+  extracts: GroupDetailExtractItem[];
+}
+
+interface AggregatedGroupDoc extends Group {
+  _id: Types.ObjectId;
+  spentMillimes?: number;
+  extractsCount?: number;
+}
+
+interface LookedUpExtract extends Extract {
+  _id: Types.ObjectId;
+  categoryDocs?: CategoryDocument[];
+}
 
 @Injectable()
-export class GroupsService implements OnModuleInit {
-  private readonly logger = new Logger(GroupsService.name);
-
+export class GroupsService {
   constructor(
     @InjectModel(Group.name)
     private readonly groupModel: Model<GroupDocument>,
@@ -33,35 +68,147 @@ export class GroupsService implements OnModuleInit {
     private readonly extractModel: Model<ExtractDocument>,
   ) {}
 
-  async onModuleInit(): Promise<void> {
-    await this.ensureDefaultGroups();
+  private parseGroupDate(isoDate: string, allowFuture = false): Date {
+    let parsed: Date;
+    try {
+      parsed = parseIsoDateToUtc(isoDate);
+    } catch {
+      throw new BadRequestException('Date invalide (format attendu : YYYY-MM-DD)');
+    }
+    if (!allowFuture && isFutureUtcDate(parsed)) {
+      throw new BadRequestException('La date ne peut pas être dans le futur');
+    }
+    return parsed;
   }
 
-  async ensureDefaultGroups(): Promise<void> {
-    const count = await this.groupModel.countDocuments().exec();
-    if (count > 0) {
-      return;
+  private parseNonNegativeAmount(amountStr: string): number {
+    let millimes: number;
+    try {
+      millimes = toMillimes(amountStr);
+    } catch {
+      throw new BadRequestException('Montant invalide (max 3 décimales)');
     }
+    if (millimes < 0) {
+      throw new BadRequestException('Le montant ne peut pas être négatif');
+    }
+    return millimes;
+  }
 
-    await this.groupModel.insertMany(
-      DEFAULT_GROUPS.map((name) => ({
-        name,
-        nameLower: name.toLowerCase(),
-        isArchived: false,
-      })),
+  private todayUtc(): Date {
+    const now = new Date();
+    return new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0),
     );
-    this.logger.log(`Seeded ${DEFAULT_GROUPS.length} default groups`);
   }
 
   async findAll(includeArchived = false): Promise<{
     items: GroupDtoView[];
     total: number;
   }> {
-    const filter = includeArchived ? {} : { isArchived: false };
-    const docs = await this.groupModel.find(filter).sort({ isArchived: 1, nameLower: 1 }).exec();
+    const match = includeArchived ? {} : { isArchived: false };
+    const docs = await this.groupModel
+      .aggregate<AggregatedGroupDoc>([
+        { $match: match },
+        {
+          $lookup: {
+            from: 'extracts',
+            let: { gid: '$_id' },
+            pipeline: [
+              {
+                $match: {
+                  $expr: {
+                    $and: [{ $eq: ['$groupId', '$$gid'] }, { $eq: ['$deletedAt', null] }],
+                  },
+                },
+              },
+              {
+                $group: {
+                  _id: null,
+                  spentMillimes: { $sum: '$amount' },
+                  extractsCount: { $sum: 1 },
+                },
+              },
+            ],
+            as: 'stats',
+          },
+        },
+        {
+          $addFields: {
+            spentMillimes: {
+              $ifNull: [{ $arrayElemAt: ['$stats.spentMillimes', 0] }, 0],
+            },
+            extractsCount: {
+              $ifNull: [{ $arrayElemAt: ['$stats.extractsCount', 0] }, 0],
+            },
+          },
+        },
+        { $sort: { isArchived: 1, closedAt: 1, createdDate: -1, createdAt: -1 } },
+      ])
+      .exec();
+
     return {
-      items: docs.map((d) => this.toView(d)),
+      items: docs.map((d) => this.toView(d, d.spentMillimes ?? 0, d.extractsCount ?? 0)),
       total: docs.length,
+    };
+  }
+
+  async findDetail(id: string): Promise<GroupDetailView> {
+    const doc = await this.findByIdDoc(id);
+    if (!doc) {
+      throw new NotFoundException('Groupe introuvable');
+    }
+
+    const extractDocs = await this.extractModel
+      .aggregate<LookedUpExtract>([
+        { $match: { groupId: doc._id, deletedAt: null } },
+        { $sort: { date: -1, createdAt: -1, _id: -1 } },
+        {
+          $lookup: {
+            from: 'categories',
+            localField: 'categoryId',
+            foreignField: '_id',
+            as: 'categoryDocs',
+          },
+        },
+      ])
+      .exec();
+
+    const [aggStats] = await this.extractModel
+      .aggregate<{ spentMillimes: number; count: number }>([
+        { $match: { groupId: doc._id, deletedAt: null } },
+        {
+          $group: {
+            _id: null,
+            spentMillimes: { $sum: '$amount' },
+            count: { $sum: 1 },
+          },
+        },
+      ])
+      .exec();
+
+    const spentMillimes = aggStats?.spentMillimes ?? 0;
+    const count = aggStats?.count ?? 0;
+
+    return {
+      group: this.toView(doc, spentMillimes, count),
+      extracts: extractDocs.map((ex) => {
+        const cat = ex.categoryDocs?.[0];
+        return {
+          id: ex._id.toString(),
+          date: toIsoDateString(new Date(ex.date)),
+          description: ex.description,
+          amount: fromMillimes(ex.amount),
+          categoryId: ex.categoryId.toString(),
+          category: cat
+            ? {
+                id: cat._id.toString(),
+                name: cat.name,
+                color: cat.color,
+                isArchived: cat.isArchived,
+              }
+            : null,
+        };
+      }),
     };
   }
 
@@ -97,18 +244,27 @@ export class GroupsService implements OnModuleInit {
       throw new ConflictException('Un groupe avec ce nom existe déjà');
     }
 
+    const createdDate = dto.createdDate
+      ? this.parseGroupDate(dto.createdDate, true)
+      : this.todayUtc();
+    const closedAt = dto.closedAt ? this.parseGroupDate(dto.closedAt, true) : null;
+    const amountMillimes = dto.amount !== undefined ? this.parseNonNegativeAmount(dto.amount) : 0;
+
     const [created] = await this.groupModel.create(
       [
         {
           name: cleanName,
           nameLower,
+          createdDate,
+          closedAt,
+          amount: amountMillimes,
           isArchived: false,
         },
       ],
       session ? { session } : undefined,
     );
 
-    return this.toView(created);
+    return this.toView(created, 0, 0);
   }
 
   async update(id: string, dto: UpdateGroupDto): Promise<GroupDtoView> {
@@ -132,8 +288,58 @@ export class GroupsService implements OnModuleInit {
       }
     }
 
+    if (dto.createdDate !== undefined) {
+      doc.createdDate = this.parseGroupDate(dto.createdDate, true);
+    }
+
+    if (dto.closedAt !== undefined) {
+      doc.closedAt = dto.closedAt ? this.parseGroupDate(dto.closedAt, true) : null;
+    }
+
+    if (dto.amount !== undefined) {
+      doc.amount = this.parseNonNegativeAmount(dto.amount);
+    }
+
     await doc.save();
-    return this.toView(doc);
+
+    const [aggStats] = await this.extractModel
+      .aggregate<{ spentMillimes: number; count: number }>([
+        { $match: { groupId: doc._id, deletedAt: null } },
+        {
+          $group: {
+            _id: null,
+            spentMillimes: { $sum: '$amount' },
+            count: { $sum: 1 },
+          },
+        },
+      ])
+      .exec();
+
+    return this.toView(doc, aggStats?.spentMillimes ?? 0, aggStats?.count ?? 0);
+  }
+
+  async setClosed(id: string, isClosed: boolean): Promise<GroupDtoView> {
+    const doc = await this.findByIdDoc(id);
+    if (!doc) {
+      throw new NotFoundException('Groupe introuvable');
+    }
+    doc.closedAt = isClosed ? this.todayUtc() : null;
+    await doc.save();
+
+    const [aggStats] = await this.extractModel
+      .aggregate<{ spentMillimes: number; count: number }>([
+        { $match: { groupId: doc._id, deletedAt: null } },
+        {
+          $group: {
+            _id: null,
+            spentMillimes: { $sum: '$amount' },
+            count: { $sum: 1 },
+          },
+        },
+      ])
+      .exec();
+
+    return this.toView(doc, aggStats?.spentMillimes ?? 0, aggStats?.count ?? 0);
   }
 
   async setArchived(id: string, isArchived: boolean): Promise<GroupDtoView> {
@@ -143,7 +349,21 @@ export class GroupsService implements OnModuleInit {
     }
     doc.isArchived = isArchived;
     await doc.save();
-    return this.toView(doc);
+
+    const [aggStats] = await this.extractModel
+      .aggregate<{ spentMillimes: number; count: number }>([
+        { $match: { groupId: doc._id, deletedAt: null } },
+        {
+          $group: {
+            _id: null,
+            spentMillimes: { $sum: '$amount' },
+            count: { $sum: 1 },
+          },
+        },
+      ])
+      .exec();
+
+    return this.toView(doc, aggStats?.spentMillimes ?? 0, aggStats?.count ?? 0);
   }
 
   async remove(id: string): Promise<{ deleted: true }> {
@@ -158,7 +378,7 @@ export class GroupsService implements OnModuleInit {
       .exec();
     if (usedCount > 0) {
       throw new ConflictException(
-        "Impossible de supprimer ce groupe car il est utilisé par au moins une sortie. Vous pouvez l'archiver.",
+        "Impossible de supprimer ce groupe car il contient au moins une sortie. Vous pouvez le clôturer ou l'archiver.",
       );
     }
 
@@ -166,13 +386,35 @@ export class GroupsService implements OnModuleInit {
     return { deleted: true };
   }
 
-  toView(doc: GroupDocument): GroupDtoView {
+  toView(
+    doc: Pick<
+      Group,
+      'name' | 'createdDate' | 'closedAt' | 'amount' | 'isArchived' | 'createdAt' | 'updatedAt'
+    > & { _id: Types.ObjectId },
+    spentMillimes = 0,
+    extractsCount = 0,
+  ): GroupDtoView {
+    const budgetMillimes = Number.isInteger(doc.amount) ? doc.amount : 0;
+    const remainingMillimes = budgetMillimes - spentMillimes;
+    const createdDateObj = doc.createdDate
+      ? new Date(doc.createdDate)
+      : doc.createdAt
+        ? new Date(doc.createdAt)
+        : new Date();
+
     return {
       id: doc._id.toString(),
       name: doc.name,
+      createdDate: toIsoDateString(createdDateObj),
+      closedAt: doc.closedAt ? toIsoDateString(new Date(doc.closedAt)) : null,
+      isClosed: doc.closedAt !== null && doc.closedAt !== undefined,
+      amount: fromMillimes(budgetMillimes),
+      spentAmount: fromMillimes(spentMillimes),
+      remainingAmount: fromMillimes(remainingMillimes),
+      extractsCount,
       isArchived: doc.isArchived,
-      ...(doc.createdAt ? { createdAt: doc.createdAt.toISOString() } : {}),
-      ...(doc.updatedAt ? { updatedAt: doc.updatedAt.toISOString() } : {}),
+      ...(doc.createdAt ? { createdAt: new Date(doc.createdAt).toISOString() } : {}),
+      ...(doc.updatedAt ? { updatedAt: new Date(doc.updatedAt).toISOString() } : {}),
     };
   }
 }

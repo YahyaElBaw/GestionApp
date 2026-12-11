@@ -98,6 +98,15 @@ export interface GroupReportData {
   group: {
     id: string;
     name: string;
+    createdDate: string;
+    closedAt: string | null;
+    isClosed: boolean;
+    amount: string;
+    amountMillimes: number;
+    spentAmount: string;
+    spentAmountMillimes: number;
+    remainingAmount: string;
+    remainingAmountMillimes: number;
     isArchived: boolean;
   };
   summary: {
@@ -435,9 +444,15 @@ export class ReportsService {
       groupId: groupDoc._id,
     };
 
-    const [totalGroupExtractsMillimes, allPeriodExtractsMillimes, extracts] = await Promise.all([
+    const [
+      totalGroupExtractsMillimes,
+      allPeriodExtractsMillimes,
+      allTimeGroupSpentMillimes,
+      extracts,
+    ] = await Promise.all([
       this.balanceService.sumExtractsMillimes(groupMatch),
       this.balanceService.sumExtractsMillimes(periodMatch),
+      this.balanceService.sumExtractsMillimes({ groupId: groupDoc._id }),
       this.fetchExtractRows(groupMatch),
     ]);
 
@@ -446,6 +461,9 @@ export class ReportsService {
       totalGroupExtractsMillimes,
     );
 
+    const budgetMillimes = Number.isInteger(groupDoc.amount) ? groupDoc.amount : 0;
+    const remainingMillimes = budgetMillimes - allTimeGroupSpentMillimes;
+
     return {
       type: 'group',
       from: query.from ?? null,
@@ -453,6 +471,17 @@ export class ReportsService {
       group: {
         id: groupDoc._id.toString(),
         name: groupDoc.name,
+        createdDate: groupDoc.createdDate
+          ? toIsoDateString(new Date(groupDoc.createdDate))
+          : toIsoDateString(new Date()),
+        closedAt: groupDoc.closedAt ? toIsoDateString(new Date(groupDoc.closedAt)) : null,
+        isClosed: groupDoc.closedAt !== null && groupDoc.closedAt !== undefined,
+        amount: fromMillimes(budgetMillimes),
+        amountMillimes: budgetMillimes,
+        spentAmount: fromMillimes(allTimeGroupSpentMillimes),
+        spentAmountMillimes: allTimeGroupSpentMillimes,
+        remainingAmount: fromMillimes(remainingMillimes),
+        remainingAmountMillimes: remainingMillimes,
         isArchived: groupDoc.isArchived,
       },
       summary: {

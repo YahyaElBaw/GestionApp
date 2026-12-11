@@ -13,11 +13,13 @@ import {
 import DropZone from '../components/DropZone.vue';
 import ImportPreviewTable from '../components/ImportPreviewTable.vue';
 import MappingPanel from '../components/MappingPanel.vue';
+import MoneyInput from '../components/MoneyInput.vue';
 import MoneyText from '../components/MoneyText.vue';
 import StatCard from '../components/StatCard.vue';
 import { useCategoriesStore } from '../stores/categories';
 import { useGroupsStore } from '../stores/groups';
 import { useToastStore } from '../stores/toast';
+import { todayIsoDate } from '../utils/date';
 import { parseJsonTextWithPosition } from '../utils/import-file';
 
 const categoriesStore = useCategoriesStore();
@@ -34,9 +36,12 @@ const committing = ref(false);
 const batch = ref<ImportBatchItem | null>(null);
 
 const categoryResolution = reactive<Record<string, UnknownEntityResolution>>({});
-const groupResolution = reactive<Record<string, UnknownEntityResolution>>({});
 const defaultCategoryId = ref('');
-const defaultGroupId = ref('');
+const groupMode = ref<'create' | 'existing'>('create');
+const groupName = ref('');
+const groupAmount = ref('');
+const groupCreatedDate = ref(todayIsoDate());
+const targetGroupId = ref('');
 const skipErrors = ref(false);
 const skipDuplicates = ref(true);
 
@@ -44,28 +49,26 @@ const commitResult = ref<{
   batchId: string;
   importedEntries: number;
   importedExtracts: number;
+  groupId: string | null;
 } | null>(null);
 
 function initializeResolutions(b: ImportBatchItem): void {
   for (const key of Object.keys(categoryResolution)) {
     delete categoryResolution[key];
   }
-  for (const key of Object.keys(groupResolution)) {
-    delete groupResolution[key];
-  }
 
   for (const catName of b.unknownCategories) {
     categoryResolution[catName] = { action: 'create', color: '#64748b' };
-  }
-  for (const grpName of b.unknownGroups) {
-    groupResolution[grpName] = { action: 'create' };
   }
 
   const divers = categoriesStore.activeItems.find((c) => c.name.toLowerCase() === 'divers');
   defaultCategoryId.value = divers?.id ?? categoriesStore.activeItems[0]?.id ?? '';
 
-  const exceptionnel = groupsStore.activeItems.find((g) => g.name.toLowerCase() === 'exceptionnel');
-  defaultGroupId.value = exceptionnel?.id ?? groupsStore.activeItems[0]?.id ?? '';
+  groupMode.value = 'create';
+  groupName.value = b.suggestedGroupName || '';
+  groupAmount.value = b.stats.totalExtractsAmount || '0.000';
+  groupCreatedDate.value = todayIsoDate();
+  targetGroupId.value = groupsStore.activeItems[0]?.id ?? '';
 }
 
 async function runPreview(fieldMapping?: FieldMappingConfig): Promise<void> {
@@ -139,11 +142,16 @@ async function handleCommit(): Promise<void> {
   try {
     const res = await commitImportApi(batch.value.id, {
       categoryMapping: categoryResolution,
-      groupMapping: groupResolution,
       defaults: {
         categoryId: defaultCategoryId.value || undefined,
-        groupId: defaultGroupId.value || undefined,
       },
+      ...(groupMode.value === 'existing' && targetGroupId.value
+        ? { targetGroupId: targetGroupId.value }
+        : {
+            groupName: groupName.value.trim() || undefined,
+            groupAmount: groupAmount.value.trim() || undefined,
+            groupCreatedDate: groupCreatedDate.value || undefined,
+          }),
       skipErrors: skipErrors.value,
       skipDuplicates: skipDuplicates.value,
     });
@@ -151,6 +159,7 @@ async function handleCommit(): Promise<void> {
       batchId: res.batch.id,
       importedEntries: res.importedEntries,
       importedExtracts: res.importedExtracts,
+      groupId: res.groupId,
     };
     batch.value = null;
     await Promise.all([categoriesStore.load(true), groupsStore.load(true)]);
@@ -183,8 +192,8 @@ onMounted(async () => {
       <div>
         <h1 class="text-2xl font-bold text-slate-900">Import JSON</h1>
         <p class="mt-1 text-sm text-slate-500">
-          Importez vos recettes (entrées) et dépenses (sorties) avec prévisualisation, détection des
-          doublons et annulation possible.
+          Importez vos recettes (entrées) et dépenses (regroupées dans un Groupe de sorties) avec
+          prévisualisation et annulation possible.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -242,7 +251,7 @@ onMounted(async () => {
       </div>
     </div>
 
-    <!-- Step 4: Manual Mapping (when format = 'custom' and rows not parsed yet) -->
+    <!-- Step 4: Manual Mapping -->
     <MappingPanel
       v-if="batch && batch.detectedFormat === 'custom' && (batch.rows?.length ?? 0) === 0"
       :available-keys="batch.availableKeys"
@@ -285,76 +294,114 @@ onMounted(async () => {
         </StatCard>
       </div>
 
-      <!-- Unknown Categories / Groups Panel -->
+      <!-- Group Assignment for Imported Dépenses -->
       <div
-        v-if="batch.unknownCategories.length > 0 || batch.unknownGroups.length > 0"
-        class="rounded-xl border border-amber-200 bg-amber-50/60 p-5 space-y-4"
+        v-if="batch.stats.extracts > 0"
+        class="rounded-xl border border-indigo-200 bg-indigo-50/50 p-5 space-y-4"
       >
-        <h2 class="text-base font-bold text-slate-900">Catégories et groupes inconnus</h2>
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Groupe des dépenses importées</h2>
+          <p class="mt-0.5 text-xs text-slate-600">
+            Toutes les sorties de ce fichier JSON seront regroupées dans ce Groupe (ex.
+            <span class="font-mono">dep-dec-2026 [dépenses décembre 2026]</span>).
+          </p>
+        </div>
 
-        <div v-if="batch.unknownCategories.length > 0" class="space-y-2">
-          <p class="text-xs font-semibold uppercase text-slate-600">Catégories inconnues</p>
-          <div
-            v-for="catName in batch.unknownCategories"
-            :key="catName"
-            class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-white px-4 py-2.5 text-sm"
+        <div class="flex flex-wrap gap-4 text-sm">
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input v-model="groupMode" type="radio" value="create" />
+            <span class="font-medium">Créer un nouveau groupe</span>
+          </label>
+          <label
+            v-if="groupsStore.activeItems.length > 0"
+            class="inline-flex items-center gap-2 cursor-pointer"
           >
-            <span class="font-medium text-slate-900">{{ catName }}</span>
-            <div class="flex items-center gap-2">
-              <select
-                v-model="categoryResolution[catName].action"
-                class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
-              >
-                <option value="create">Créer « {{ catName }} »</option>
-                <option value="map">Associer à une catégorie existante</option>
-              </select>
-              <select
-                v-if="categoryResolution[catName].action === 'map'"
-                v-model="categoryResolution[catName].targetId"
-                class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
-              >
-                <option
-                  v-for="existing in categoriesStore.activeItems"
-                  :key="existing.id"
-                  :value="existing.id"
-                >
-                  {{ existing.name }}
-                </option>
-              </select>
+            <input v-model="groupMode" type="radio" value="existing" />
+            <span class="font-medium">Ajouter à un groupe actif existant</span>
+          </label>
+        </div>
+
+        <div v-if="groupMode === 'create'" class="grid gap-4 sm:grid-cols-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold uppercase text-slate-600">
+              Nom du groupe
+            </label>
+            <input
+              v-model="groupName"
+              type="text"
+              maxlength="120"
+              placeholder="dep-dec-2026 [dépenses décembre 2026]"
+              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-600">
+              Date de création
+            </label>
+            <input
+              v-model="groupCreatedDate"
+              type="date"
+              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-600">
+              Montant alloué au groupe
+            </label>
+            <div class="mt-1">
+              <MoneyInput v-model="groupAmount" :required="false" />
             </div>
           </div>
         </div>
 
-        <div v-if="batch.unknownGroups.length > 0" class="space-y-2">
-          <p class="text-xs font-semibold uppercase text-slate-600">Groupes inconnus</p>
-          <div
-            v-for="grpName in batch.unknownGroups"
-            :key="grpName"
-            class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-white px-4 py-2.5 text-sm"
+        <div v-else class="max-w-md">
+          <label class="block text-xs font-semibold uppercase text-slate-600">
+            Groupe actif cible
+          </label>
+          <select
+            v-model="targetGroupId"
+            class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
           >
-            <span class="font-medium text-slate-900">{{ grpName }}</span>
-            <div class="flex items-center gap-2">
-              <select
-                v-model="groupResolution[grpName].action"
-                class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+            <option v-for="grp in groupsStore.activeItems" :key="grp.id" :value="grp.id">
+              {{ grp.name }}
+            </option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Unknown Categories Panel -->
+      <div
+        v-if="batch.unknownCategories.length > 0"
+        class="rounded-xl border border-amber-200 bg-amber-50/60 p-5 space-y-3"
+      >
+        <h2 class="text-base font-bold text-slate-900">Catégories inconnues</h2>
+        <div
+          v-for="catName in batch.unknownCategories"
+          :key="catName"
+          class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-white px-4 py-2.5 text-sm"
+        >
+          <span class="font-medium text-slate-900">{{ catName }}</span>
+          <div class="flex items-center gap-2">
+            <select
+              v-model="categoryResolution[catName].action"
+              class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+            >
+              <option value="create">Créer « {{ catName }} »</option>
+              <option value="map">Associer à une catégorie existante</option>
+            </select>
+            <select
+              v-if="categoryResolution[catName].action === 'map'"
+              v-model="categoryResolution[catName].targetId"
+              class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+            >
+              <option
+                v-for="existing in categoriesStore.activeItems"
+                :key="existing.id"
+                :value="existing.id"
               >
-                <option value="create">Créer « {{ grpName }} »</option>
-                <option value="map">Associer à un groupe existant</option>
-              </select>
-              <select
-                v-if="groupResolution[grpName].action === 'map'"
-                v-model="groupResolution[grpName].targetId"
-                class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
-              >
-                <option
-                  v-for="existing in groupsStore.activeItems"
-                  :key="existing.id"
-                  :value="existing.id"
-                >
-                  {{ existing.name }}
-                </option>
-              </select>
-            </div>
+                {{ existing.name }}
+              </option>
+            </select>
           </div>
         </div>
       </div>
@@ -364,33 +411,18 @@ onMounted(async () => {
 
       <!-- Commit Options & Actions -->
       <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-        <div class="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-600">
-              Catégorie par défaut (dépenses sans catégorie)
-            </label>
-            <select
-              v-model="defaultCategoryId"
-              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-            >
-              <option v-for="cat in categoriesStore.activeItems" :key="cat.id" :value="cat.id">
-                {{ cat.name }}
-              </option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-600">
-              Groupe par défaut (dépenses sans groupe)
-            </label>
-            <select
-              v-model="defaultGroupId"
-              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-            >
-              <option v-for="grp in groupsStore.activeItems" :key="grp.id" :value="grp.id">
-                {{ grp.name }}
-              </option>
-            </select>
-          </div>
+        <div class="max-w-md">
+          <label class="block text-xs font-semibold uppercase text-slate-600">
+            Catégorie par défaut (dépenses sans catégorie)
+          </label>
+          <select
+            v-model="defaultCategoryId"
+            class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          >
+            <option v-for="cat in categoriesStore.activeItems" :key="cat.id" :value="cat.id">
+              {{ cat.name }}
+            </option>
+          </select>
         </div>
 
         <div
@@ -449,6 +481,13 @@ onMounted(async () => {
       </p>
       <div class="flex flex-wrap items-center gap-3">
         <RouterLink
+          v-if="commitResult.groupId"
+          to="/groups"
+          class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+        >
+          Voir le groupe de dépenses
+        </RouterLink>
+        <RouterLink
           :to="{ path: '/entries', query: { importBatchId: commitResult.batchId } }"
           class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
         >
@@ -459,12 +498,6 @@ onMounted(async () => {
           class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
         >
           Voir les sorties importées
-        </RouterLink>
-        <RouterLink
-          to="/import/history"
-          class="rounded-lg border border-emerald-300 bg-white px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-100"
-        >
-          Historique d'import
         </RouterLink>
         <button
           type="button"
