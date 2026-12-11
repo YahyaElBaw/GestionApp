@@ -16,6 +16,7 @@ import Modal from '../components/Modal.vue';
 import MoneyInput from '../components/MoneyInput.vue';
 import MoneyText from '../components/MoneyText.vue';
 import { useCategoriesStore } from '../stores/categories';
+import { useGroupsStore } from '../stores/groups';
 import { useToastStore } from '../stores/toast';
 import { formatDateDisplay, todayIsoDate } from '../utils/date';
 import { toPositiveMillimes } from '../utils/money';
@@ -23,6 +24,7 @@ import { toPositiveMillimes } from '../utils/money';
 const route = useRoute();
 const router = useRouter();
 const categoriesStore = useCategoriesStore();
+const groupsStore = useGroupsStore();
 const toastStore = useToastStore();
 
 const items = ref<ExtractItem[]>([]);
@@ -47,6 +49,8 @@ const formDate = ref(todayIsoDate());
 const formAmount = ref('');
 const formDescription = ref('');
 const formCategoryId = ref('');
+const linkWithGroup = ref(false);
+const formGroupId = ref('');
 const formError = ref<string | null>(null);
 const saving = ref(false);
 
@@ -57,6 +61,14 @@ const deleting = ref(false);
 // Rule R6: Forms hide archived items, except the one currently assigned when editing
 const selectableCategories = computed(() =>
   categoriesStore.items.filter((c) => !c.isArchived || c.id === editingExtract.value?.categoryId),
+);
+
+const selectableGroups = computed(() =>
+  groupsStore.items.filter(
+    (g) =>
+      (!g.isArchived && !g.isClosed && g.scope !== 'entry') ||
+      g.id === editingExtract.value?.groupId,
+  ),
 );
 
 async function loadExtracts(): Promise<void> {
@@ -103,6 +115,8 @@ function openCreate(): void {
   formAmount.value = '';
   formDescription.value = '';
   formCategoryId.value = categoriesStore.activeItems[0]?.id ?? '';
+  linkWithGroup.value = false;
+  formGroupId.value = selectableGroups.value[0]?.id ?? '';
   formError.value = null;
   modalOpen.value = true;
 }
@@ -113,6 +127,8 @@ function openEdit(item: ExtractItem): void {
   formAmount.value = item.amount;
   formDescription.value = item.description;
   formCategoryId.value = item.categoryId;
+  linkWithGroup.value = Boolean(item.groupId);
+  formGroupId.value = item.groupId ?? selectableGroups.value[0]?.id ?? '';
   formError.value = null;
   modalOpen.value = true;
 }
@@ -125,12 +141,19 @@ async function handleSave(): Promise<void> {
     return;
   }
 
+  if (linkWithGroup.value && !formGroupId.value) {
+    formError.value = 'Veuillez sélectionner un groupe ou décocher la case.';
+    return;
+  }
+
   try {
     toPositiveMillimes(formAmount.value);
   } catch {
     formError.value = 'Veuillez saisir un montant strictement positif (max 3 décimales).';
     return;
   }
+
+  const targetGroupId = linkWithGroup.value ? formGroupId.value : null;
 
   saving.value = true;
   try {
@@ -140,6 +163,7 @@ async function handleSave(): Promise<void> {
         amount: formAmount.value,
         description,
         categoryId: formCategoryId.value,
+        groupId: targetGroupId,
       });
       toastStore.success('Sortie mise à jour.');
     } else {
@@ -148,7 +172,7 @@ async function handleSave(): Promise<void> {
         amount: formAmount.value,
         description,
         categoryId: formCategoryId.value,
-        groupId: null,
+        groupId: targetGroupId,
       });
       toastStore.success('Sortie enregistrée.');
     }
@@ -177,7 +201,7 @@ async function handleDelete(): Promise<void> {
 }
 
 onMounted(async () => {
-  await Promise.all([categoriesStore.load(true), loadExtracts()]);
+  await Promise.all([categoriesStore.load(true), groupsStore.load(true), loadExtracts()]);
 });
 </script>
 
@@ -403,6 +427,37 @@ onMounted(async () => {
               {{ cat.name }}{{ cat.isArchived ? ' (archivé)' : '' }}
             </option>
           </select>
+        </div>
+
+        <div class="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+          <label
+            class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer"
+          >
+            <input
+              v-model="linkWithGroup"
+              type="checkbox"
+              class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+            />
+            <span>Associer à un groupe</span>
+          </label>
+
+          <div v-if="linkWithGroup">
+            <label for="ext-grp" class="block text-xs font-medium text-slate-600"> Groupe </label>
+            <select
+              id="ext-grp"
+              v-model="formGroupId"
+              required
+              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            >
+              <option value="" disabled>Choisir un groupe...</option>
+              <option v-for="grp in selectableGroups" :key="grp.id" :value="grp.id">
+                {{ grp.ref }} — {{ grp.name }}{{ grp.isClosed ? ' (clôturé)' : '' }}
+              </option>
+            </select>
+            <p v-if="selectableGroups.length === 0" class="mt-1 text-xs text-amber-700">
+              Aucun groupe actif disponible. Créez-en un dans l'onglet Groupes.
+            </p>
+          </div>
         </div>
 
         <div class="flex items-center justify-end gap-3 pt-2">
