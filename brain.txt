@@ -1,0 +1,461 @@
+=====================================================================
+BRAIN.TXT — PROJECT MEMORY: "GESTION" (Cash In / Cash Out Manager)
+=====================================================================
+Read this file fully before writing any code.
+Update the "PROGRESS" section at the end of every work session.
+This file is the single source of truth: if code and this file
+disagree, ask before changing either.
+
+---------------------------------------------------------------------
+1. WHAT THE APP IS
+---------------------------------------------------------------------
+A web app to manage money coming in and money going out, with one
+cash balance, printable PDF reports, and JSON import from another app.
+
+- ENTRIES  = money IN   (date, amount, description)
+- EXTRACTS = money OUT  (date, amount, description, category, group)
+- BALANCE  = SUM(entries) - SUM(extracts)
+- REPORTS  = filter by period, category or group -> preview -> PDF
+- IMPORT   = drag & drop (or pick) a .json file exported from another
+             app: "recettes" become ENTRIES, "dépenses" become EXTRACTS.
+             Preview -> fix -> confirm -> can be undone.
+
+Language of the UI: French (labels: Entrées, Sorties, Catégories,
+Groupes, Rapports, Import, Solde). Code, variables, DB names: English.
+Currency: TND (3 decimals), configurable in settings.
+Date display format: dd/mm/yyyy. API/storage: ISO date (YYYY-MM-DD,
+stored as Date at 00:00 UTC).
+
+---------------------------------------------------------------------
+2. TECH STACK (do not change without asking)
+---------------------------------------------------------------------
+Monorepo:
+  /backend    NestJS 10+ (TypeScript)
+  /frontend   Vue 3 + Vite (TypeScript)
+  docker-compose.yml   MongoDB 7 (single-node replica set "rs0",
+                       needed for transactions during import)
+
+Backend:
+- NestJS + Mongoose (@nestjs/mongoose)
+- Validation: class-validator + class-transformer (global ValidationPipe,
+  whitelist + forbidNonWhitelisted + transform)
+- Config: @nestjs/config + .env (MONGO_URI, JWT_SECRET, PORT, CORS_ORIGIN)
+- Auth: @nestjs/passport + passport-jwt; JWT in httpOnly cookie
+  (SameSite=Lax), bcrypt for passwords
+- PDF: pdfmake (server-side, no headless browser)
+- Swagger: @nestjs/swagger at /api/docs
+- Tests: Jest + supertest + mongodb-memory-server (replica set mode)
+
+Frontend:
+- Vue 3 (<script setup>, Composition API) + TypeScript
+- Vue Router, Pinia (stores), Axios (withCredentials: true)
+- UI: Tailwind CSS (+ headless components written in-house)
+- Charts: Chart.js + vue-chartjs
+- Dates: dayjs
+- Drag & drop: native HTML5 drag events (no library)
+- Tests: Vitest (import parser + money helpers)
+
+---------------------------------------------------------------------
+3. DATA MODEL (MongoDB collections)
+---------------------------------------------------------------------
+MONEY RULE: amounts are stored as INTEGER MILLIMES (1 TND = 1000).
+Field name: amount (Number, integer, > 0). Never store floats.
+The API sends/receives amounts as strings "1250.500" and converts
+with one shared helper (toMillimes / fromMillimes).
+
+users
+  _id, name, email (unique, lowercase), passwordHash,
+  role: 'admin' | 'user' (default 'admin'), createdAt, updatedAt
+
+categories
+  _id, name (unique, case-insensitive), color (default '#64748b'),
+  isArchived (default false), createdAt, updatedAt
+
+groups
+  _id, name (unique, case-insensitive), isArchived (default false),
+  createdAt, updatedAt
+
+entries
+  _id, date (Date), amount (int millimes), description (string, max 255),
+  createdBy (ObjectId -> users), importBatchId (ObjectId | null),
+  fingerprint (string, see R10), deletedAt (Date | null),
+  createdAt, updatedAt
+  indexes: { date: 1 }, { deletedAt: 1 }, { fingerprint: 1 }
+
+extracts
+  _id, date, amount (int millimes), description,
+  categoryId (ObjectId -> categories, required),
+  groupId    (ObjectId -> groups, required),
+  createdBy, importBatchId, fingerprint, deletedAt, createdAt, updatedAt
+  indexes: { date: 1 }, { categoryId: 1, date: 1 },
+           { groupId: 1, date: 1 }, { fingerprint: 1 }
+
+importBatches
+  _id, fileName, sourceLabel (free text, e.g. "App recettes"),
+  status: 'preview' | 'committed' | 'rolled_back' | 'expired',
+  detectedFormat: 'grouped' | 'flat' | 'custom',
+  fieldMapping: { date, amount, description, category, group, type }
+  rows: [ { index, kind: 'entry'|'extract', raw, normalized,
+            errors: string[], isDuplicate: boolean } ]   (preview only)
+  unknownCategories: string[], unknownGroups: string[],
+  stats: { entries, extracts, errors, duplicates, imported },
+  createdBy, createdAt, committedAt, rolledBackAt
+  TTL: preview batches auto-expire after 24h (expireAt field + TTL index)
+
+settings  (single document)
+  _id, companyName, address, phone, logoUrl (stored file path),
+  currency (default 'TND'), createdAt, updatedAt
+
+NOTE: category and group are INDEPENDENT labels on an extract
+(not a hierarchy). If this changes, update this section first.
+
+---------------------------------------------------------------------
+4. BUSINESS RULES
+---------------------------------------------------------------------
+R1  amount > 0 always. The type (entry/extract) gives the sign.
+R2  Money is integer millimes everywhere in the backend. Conversion
+    only at API boundaries via the shared money helper.
+R3  Balance at date D = SUM(entries.date <= D) - SUM(extracts.date <= D)
+R4  Period report:
+      opening = balance strictly before "from"
+      closing = opening + entries_in_period - extracts_in_period
+R5  Soft-deleted rows (deletedAt != null) are excluded from every
+    list, total and report.
+R6  A category/group used by at least one non-deleted extract cannot
+    be deleted (409 Conflict), only archived. Archived = hidden in
+    forms, still shown in reports and filters (marked "archivé").
+    (MongoDB has no FK: enforce in the service layer.)
+R7  createdBy is set automatically from the JWT user.
+R8  Date cannot be in the future (validation).
+R9  All totals shown on screen and in the PDF come from the SAME
+    ReportsService / BalanceService methods (Mongo aggregation
+    pipelines). No duplicated calculation logic.
+R10 fingerprint = sha1(kind | YYYY-MM-DD | amountMillimes |
+    lowercase-trimmed description). Used to detect duplicates on
+    import (against DB and inside the same file).
+R11 An import is all-or-nothing (Mongo transaction). Rows with errors
+    are skipped only if the user explicitly ticks "ignorer les lignes
+    en erreur"; duplicates are skipped by default (user can force).
+R12 Rolling back an import soft-deletes every entry/extract with that
+    importBatchId and sets status 'rolled_back'. Only allowed if none
+    of those rows was edited after import (updatedAt == createdAt),
+    otherwise ask for confirmation with the list of edited rows.
+
+---------------------------------------------------------------------
+5. JSON IMPORT (recettes -> entries, dépenses -> extracts)
+---------------------------------------------------------------------
+5.1 UX FLOW (page /import)
+  Step 1  DROP ZONE: big dashed area "Glissez votre fichier JSON ici
+          ou cliquez pour choisir". Accepts .json only, max 5 MB.
+          Highlight on dragover. Also an optional "Source" text field.
+  Step 2  FILE READ in the browser (FileReader), JSON.parse.
+          Invalid JSON -> clear error with line/position if available.
+  Step 3  POST /api/imports/preview { fileName, sourceLabel, content }
+          Backend detects the format, maps fields, normalizes, validates,
+          detects duplicates and unknown categories/groups, saves an
+          importBatch with status 'preview', returns it.
+  Step 4  MAPPING (only if format = 'custom' i.e. keys not recognized):
+          for each target field (type, date, amount, description,
+          category, group) pick the JSON key from a dropdown, and for
+          "type" map the values (e.g. "IN" -> recette, "OUT" -> dépense).
+          Re-run preview with the mapping.
+  Step 5  PREVIEW screen:
+          - counters: X recettes, Y dépenses, Z erreurs, W doublons,
+            total recettes, total dépenses
+          - two tabs: Recettes / Dépenses, rows colored:
+            green = OK, red = error (tooltip with messages),
+            grey = duplicate
+          - UNKNOWN CATEGORIES / GROUPS panel: for each unknown name,
+            choose "Créer" or "Associer à <existing>"
+          - default category/group for dépenses without one:
+            "Divers" / "Exceptionnel" (changeable)
+          - checkboxes: ignorer les lignes en erreur, ignorer les doublons
+  Step 6  POST /api/imports/:id/commit { categoryMapping, groupMapping,
+          defaults, skipErrors, skipDuplicates }
+          -> transaction: create needed categories/groups, insertMany
+          entries and extracts with importBatchId -> status 'committed'
+          -> show result + link "Voir les lignes importées".
+  History /import/history: list of batches (date, file, source, counts,
+          status) with "Annuler l'import" (rollback, R12).
+
+5.2 ACCEPTED JSON FORMATS
+  Format A — GROUPED (object with two arrays)
+    {
+      "recettes": [ { "date": "2026-11-03", "montant": 1200.5,
+                      "description": "Vente" } ],
+      "depenses": [ { "date": "05/11/2026", "montant": "350,000",
+                      "description": "Loyer novembre",
+                      "categorie": "Loyer", "groupe": "Charges fixes" } ]
+    }
+    Array key aliases (case/accents ignored):
+      entries side : recettes, recette, entries, entrees, entrées,
+                     income, incomes, revenus
+      extracts side: depenses, dépenses, depense, extracts, sorties,
+                     expenses, charges
+
+  Format B — FLAT (array, each row has a type)
+    [ { "type": "recette", "date": "...", "montant": 100 },
+      { "type": "depense", "date": "...", "montant": 50,
+        "categorie": "Transport", "groupe": "Charges variables" } ]
+    Type value aliases:
+      entry  : recette, entree, entrée, entry, income, in, credit, +
+      extract: depense, dépense, sortie, extract, expense, out, debit, -
+    A row with no type but a negative amount = extract (use abs value).
+
+  Format A or B can also be wrapped: { "data": [...] } or
+  { "data": { "recettes": [...], "depenses": [...] } }.
+
+  Field key aliases (case/accents/underscores ignored):
+    date        : date, date_operation, dateOperation, jour, day, created_at
+    amount      : montant, amount, somme, total, prix, valeur, value
+    description : description, libelle, libellé, designation, label,
+                  note, motif
+    category    : categorie, catégorie, category, cat
+    group       : groupe, group, famille, type_charge
+  Unknown extra keys are kept in "raw" and ignored.
+
+5.3 NORMALIZATION & VALIDATION (backend ImportParserService, pure
+    functions, fully unit-tested)
+  date   : accept YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, ISO datetime,
+           Unix timestamp (s or ms). Error if invalid or in the future.
+  amount : accept number or string; strip spaces/NBSP/currency text;
+           "1 250,500" and "1,250.500" and "1250.5" all -> 1250500
+           millimes. Error if <= 0 after abs() for flat negative rows,
+           or not a number. Max 3 decimals.
+  description: trim, collapse spaces, max 255 chars (truncate + warning).
+           Empty -> "Import <sourceLabel>".
+  category/group (extracts only): trim; matched case/accent-insensitive
+           to existing names; otherwise listed as unknown.
+  Limits: max 10 000 rows per file.
+
+5.4 SAMPLE FILE
+  /docs/sample-import.json (Format A) is used in tests and offered as
+  "Télécharger un exemple" on the import page.
+
+---------------------------------------------------------------------
+6. SCREENS (Vue routes)
+---------------------------------------------------------------------
+/login                login form
+/                     dashboard
+                      - current balance (big card)
+                      - this month: total entries, total extracts, net
+                      - pie chart: extracts by category (this month)
+                      - bar chart: entries vs extracts, last 12 months
+/entries              table + filters (from, to, search) + pagination
+                      + total of filtered rows; add/edit in modal;
+                      badge "importé" on imported rows
+/extracts             same + filters category, group
+/categories           CRUD + color + archive toggle
+/groups               CRUD + archive toggle
+/import               drag & drop import wizard (section 5)
+/import/history       import batches + rollback
+/reports              form: type (period|category|group), from, to,
+                      category, group -> preview -> "Télécharger PDF"
+/settings             company name, address, phone, logo, currency
+Global: left sidebar layout, auth guard on all routes except /login,
+toast notifications, confirm dialog component, loading states,
+empty states.
+
+---------------------------------------------------------------------
+7. API (prefix /api, all protected by JWT except auth/login)
+---------------------------------------------------------------------
+POST   /auth/login            { email, password } -> sets cookie
+POST   /auth/logout
+GET    /auth/me
+
+GET    /dashboard/summary     balance, month totals, chart data
+
+GET    /entries               ?from&to&q&page&limit -> { items, total,
+                              sumAmount, page, limit }
+POST   /entries
+PATCH  /entries/:id
+DELETE /entries/:id           (soft delete)
+
+GET    /extracts              ?from&to&q&categoryId&groupId&page&limit
+POST   /extracts
+PATCH  /extracts/:id
+DELETE /extracts/:id
+
+GET|POST          /categories          (?includeArchived=true)
+PATCH|DELETE      /categories/:id
+PATCH             /categories/:id/archive   { isArchived }
+(same for /groups)
+
+POST   /imports/preview       { fileName, sourceLabel, content,
+                                fieldMapping? } -> importBatch
+GET    /imports               history
+GET    /imports/:id           batch with rows (preview)
+POST   /imports/:id/commit    { categoryMapping, groupMapping, defaults,
+                                skipErrors, skipDuplicates }
+POST   /imports/:id/rollback  { force? }
+GET    /imports/sample        sample JSON file
+
+GET    /reports/preview       ?type=period|category|group&from&to
+                              &categoryId&groupId -> JSON
+GET    /reports/pdf           same params -> application/pdf download
+
+GET    /settings
+PATCH  /settings
+POST   /settings/logo         multipart upload (png/jpg, max 1 MB)
+
+Body size limit for /imports/preview: 6 MB.
+
+---------------------------------------------------------------------
+8. PDF REPORTS (pdfmake, backend PdfService)
+---------------------------------------------------------------------
+Common layout:
+  Header : logo + company name + report title + filters used
+           + "Généré le dd/mm/yyyy HH:mm"
+  Footer : "Page X / Y" + company name
+  Paper  : A4 portrait, font Roboto (pdfmake default, supports accents)
+  Amounts: right-aligned, 3 decimals, space as thousands separator,
+           e.g. 1 250,500 TND
+
+A) PERIOD report (from -> to)
+   - Summary box: opening balance, total entries, total extracts,
+     closing balance
+   - Entries table: date | description | amount  + total row
+   - Extracts table: date | description | category | group | amount
+     + total row
+   - Breakdown by category: category | total | % of extracts
+
+B) CATEGORY report (categoryId, optional from/to)
+   - Extracts of that category: date | description | group | amount
+   - Total + % of all extracts in the same period
+   - Subtotal per month
+
+C) GROUP report (groupId, optional from/to)
+   - Same as B but by group, with subtotal per category
+
+File name: rapport-{type}-{from}-{to}.pdf
+
+---------------------------------------------------------------------
+9. CODE STRUCTURE & CONVENTIONS
+---------------------------------------------------------------------
+backend/src/
+  main.ts, app.module.ts
+  common/        money.util.ts (toMillimes, fromMillimes, formatTND),
+                 date.util.ts, text.util.ts (normalizeKey: lowercase,
+                 strip accents/spaces/underscores), fingerprint.util.ts,
+                 filters/, guards/, decorators/ (CurrentUser)
+  auth/          auth.module, controller, service, jwt.strategy
+  users/         schema, service, seed admin
+  categories/    schema, dto, controller, service
+  groups/        schema, dto, controller, service
+  entries/       schema, dto, controller, service
+  extracts/      schema, dto, controller, service
+  balance/       balance.service.ts (balanceAt, totalsBetween)
+  reports/       reports.controller, reports.service (aggregations),
+                 pdf.service.ts (pdfmake doc definitions)
+  imports/       imports.controller, imports.service (preview, commit,
+                 rollback), import-parser.service.ts (pure: detect
+                 format, map keys, normalize, validate), schema
+  dashboard/     dashboard.controller, service
+  settings/      schema, controller, service
+  seed/          seed.ts (admin, default categories/groups, demo data)
+backend/test/    e2e tests per module + import parser unit tests
+
+frontend/src/
+  main.ts, router/, stores/ (auth, categories, groups, settings)
+  api/           axios instance + one file per resource
+  layouts/       AppLayout.vue (sidebar), AuthLayout.vue
+  views/         Dashboard, Entries, Extracts, Categories, Groups,
+                 Import, ImportHistory, Reports, Settings, Login
+  components/    DataTable, Modal, ConfirmDialog, Toast, DateRangePicker,
+                 MoneyInput, MoneyText, DropZone, ImportPreviewTable,
+                 MappingPanel, StatCard, charts/
+  utils/         money.ts, date.ts (same rules as backend)
+
+Conventions:
+- Controllers thin, logic in services. DTOs validate every input.
+- Every list endpoint returns { items, total, sumAmount, page, limit }.
+- One money helper per side, same behavior, both tested.
+- Use Mongo aggregation pipelines for totals, never JS loops over
+  all documents.
+- Every service method has a test; ImportParserService has unit tests
+  for every alias, date format and amount format listed in section 5.
+- Conventional commits after each completed task.
+
+---------------------------------------------------------------------
+10. DEFAULT SEED DATA
+---------------------------------------------------------------------
+Categories: Loyer, Salaires, Fournitures, Transport, Électricité/Eau,
+            Internet/Téléphone, Maintenance, Divers
+Groups:     Charges fixes, Charges variables, Exceptionnel
+Admin user: admin@gestion.local / password  (change after first login)
+Demo data:  6 months of random entries/extracts (npm run seed:demo)
+
+---------------------------------------------------------------------
+11. ROADMAP
+---------------------------------------------------------------------
+P1  Monorepo setup: NestJS, Vue+Vite+Tailwind, docker-compose Mongo
+    replica set, .env.example, shared lint/prettier, README
+P2  Auth (login/logout/me, JWT cookie, guard) + Vue login + route guard
+    + AppLayout
+P3  Categories + Groups (API + UI, archive rule R6) + seed
+P4  Entries (API + UI: filters, pagination, filtered total, modal)
+P5  Extracts (same + category/group filters)
+P6  BalanceService + ReportsService aggregations + tests
+P7  Reports page (form + preview) + PDF A, B, C (pdfmake)
+P8  Dashboard + charts
+P9  JSON import backend: ImportParserService (+ unit tests),
+    preview / commit / rollback, importBatches, sample file
+P10 JSON import frontend: DropZone, mapping step, preview, unknown
+    categories/groups panel, commit, history + rollback
+P11 Settings (company, logo) used in PDF header
+P12 Polish: French validation messages, empty states, responsive,
+    full test run
+P13 Deployment: build, Nginx reverse proxy, PM2 or Docker, Mongo
+    backup (mongodump daily cron)
+
+LATER: Excel/CSV import & export, receipt attachments, recurring
+       extracts, monthly budget per category with alerts, read-only
+       role, audit log.
+
+---------------------------------------------------------------------
+12. OPEN QUESTIONS (defaults used until answered)
+---------------------------------------------------------------------
+Q1 Group = independent label (default) or parent of categories?
+Q2 Single admin user (default) or several users with roles?
+Q3 Do entries need a category/source? (default: no)
+Q4 Exact JSON format exported by the other app? (default: support
+   formats A and B + manual mapping step). When a real export file is
+   available, add its keys to the alias lists in section 5.2 and add
+   it as a test fixture.
+
+---------------------------------------------------------------------
+13. PROGRESS  (update at the end of every session)
+---------------------------------------------------------------------
+[x] P1  Monorepo setup
+[ ] P2  Auth + layout
+[ ] P3  Categories + Groups
+[ ] P4  Entries
+[ ] P5  Extracts
+[ ] P6  Balance + Reports services
+[ ] P7  Reports page + PDF
+[ ] P8  Dashboard
+[ ] P9  Import backend
+[ ] P10 Import frontend (drag & drop)
+[ ] P11 Settings
+[ ] P12 Polish
+[ ] P13 Deployment
+
+Last session notes:
+- 2026-12-11 (P1): Set up monorepo (/backend NestJS 10 + Mongoose +
+  Swagger at /api/docs + ValidationPipe + /api/health; /frontend Vue 3 +
+  Vite + Tailwind CSS + Pinia + Vue Router + Axios; shared ESLint 9 +
+  Prettier; docker-compose.yml; .env.example; README.md). Implemented and
+  unit-tested shared integer-millimes money helpers, UTC ISO date helpers,
+  key/text normalization, and R10 SHA-1 fingerprint helper. All Jest unit
+  (15), Jest e2e (3, MongoMemoryReplSet rs0) and Vitest (7) tests pass.
+
+Decisions log:
+- 2026-12-10: Stack Vue 3 + NestJS + MongoDB (replaces Laravel plan).
+- 2026-12-10: Amounts stored as integer millimes in MongoDB.
+- 2026-12-10: PDF with pdfmake on the backend (no headless browser).
+- 2026-12-10: Category and group are independent labels on extracts.
+- 2026-12-10: JSON import: recettes -> entries, dépenses -> extracts,
+              with preview, mapping, duplicate detection and rollback.
+- 2026-12-11: Dev/prod connects via remote MongoDB URI in backend/.env
+              (MONGO_URI); Jest e2e ignores .env (NODE_ENV=test) and runs
+              against an isolated mongodb-memory-server replica set (rs0).
