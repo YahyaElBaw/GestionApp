@@ -6,6 +6,7 @@ import CategoriesView from '../views/CategoriesView.vue';
 import DashboardView from '../views/DashboardView.vue';
 import EntriesView from '../views/EntriesView.vue';
 import ExtractsView from '../views/ExtractsView.vue';
+import GroupDetailView from '../views/GroupDetailView.vue';
 import GroupsView from '../views/GroupsView.vue';
 import ImportHistoryView from '../views/ImportHistoryView.vue';
 import ImportView from '../views/ImportView.vue';
@@ -59,6 +60,11 @@ export const router = createRouter({
           path: 'groups',
           name: 'groups',
           component: GroupsView,
+        },
+        {
+          path: 'groups/:id',
+          name: 'group-detail',
+          component: GroupDetailView,
         },
         {
           path: 'import',

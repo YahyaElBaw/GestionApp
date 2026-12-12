@@ -30,10 +30,16 @@ const totalPages = computed(() => Math.max(1, Math.ceil(props.total / Math.max(1
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-    <div v-if="loading" class="p-10 text-center text-sm text-slate-500">Chargement en cours...</div>
+  <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+    <div
+      v-if="loading"
+      class="flex flex-col items-center justify-center gap-2 p-12 text-sm text-slate-500"
+    >
+      <div class="h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900" />
+      <span>Chargement en cours...</span>
+    </div>
 
-    <div v-else-if="empty" class="p-10 text-center text-sm text-slate-500">
+    <div v-else-if="empty" class="p-12 text-center text-sm text-slate-500">
       {{ emptyMessage }}
     </div>
 
@@ -43,7 +49,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(props.total / Math.max(1
 
     <div
       v-if="paginated && !loading && total > 0"
-      class="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/70 px-6 py-3 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between"
+      class="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-3.5 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between"
     >
       <span>
         Page <strong>{{ page }}</strong> sur <strong>{{ totalPages }}</strong> — Total :
@@ -52,7 +58,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(props.total / Math.max(1
       <div class="flex items-center gap-2">
         <button
           type="button"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+          class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
           :disabled="page <= 1"
           @click="emit('page-change', page - 1)"
         >
@@ -60,7 +66,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(props.total / Math.max(1
         </button>
         <button
           type="button"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+          class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
           :disabled="page >= totalPages"
           @click="emit('page-change', page + 1)"
         >
