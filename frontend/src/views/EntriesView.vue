@@ -424,37 +424,6 @@ onMounted(async () => {
           </div>
         </div>
 
-        <div class="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
-          <label class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer">
-            <input
-              v-model="linkWithGroup"
-              type="checkbox"
-              class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
-            />
-            <span>Associer à un groupe</span>
-          </label>
-
-          <div v-if="linkWithGroup">
-            <label for="entry-grp" class="block text-xs font-medium text-slate-600">
-              Groupe (Entrées ou Entrées &amp; Sorties)
-            </label>
-            <select
-              id="entry-grp"
-              v-model="formGroupId"
-              required
-              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
-            >
-              <option value="" disabled>Choisir un groupe...</option>
-              <option v-for="grp in selectableGroups" :key="grp.id" :value="grp.id">
-                {{ grp.ref }} — {{ grp.name }}{{ grp.isClosed ? ' (clôturé)' : '' }}
-              </option>
-            </select>
-            <p v-if="selectableGroups.length === 0" class="mt-1 text-xs text-amber-700">
-              Aucun groupe actif de type « Entrées » ou « Entrées &amp; Sorties » disponible.
-            </p>
-          </div>
-        </div>
-
         <div class="flex items-center justify-end gap-3 pt-2">
           <button
             type="button"
