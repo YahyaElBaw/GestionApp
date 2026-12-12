@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   createEntryApi,
@@ -15,12 +15,14 @@ import DateRangePicker from '../components/DateRangePicker.vue';
 import Modal from '../components/Modal.vue';
 import MoneyInput from '../components/MoneyInput.vue';
 import MoneyText from '../components/MoneyText.vue';
+import { useGroupsStore } from '../stores/groups';
 import { useToastStore } from '../stores/toast';
 import { formatDateDisplay, todayIsoDate } from '../utils/date';
 import { toPositiveMillimes } from '../utils/money';
 
 const route = useRoute();
 const router = useRouter();
+const groupsStore = useGroupsStore();
 const toastStore = useToastStore();
 
 const items = ref<EntryItem[]>([]);
@@ -43,12 +45,23 @@ const editingEntry = ref<EntryItem | null>(null);
 const formDate = ref(todayIsoDate());
 const formAmount = ref('');
 const formDescription = ref('');
+const linkWithGroup = ref(false);
+const formGroupId = ref('');
 const formError = ref<string | null>(null);
 const saving = ref(false);
 
 // Delete state
 const deletingEntry = ref<EntryItem | null>(null);
 const deleting = ref(false);
+
+// Only groups compatible with entries ('entry' or 'both'), plus currently assigned group when editing
+const selectableGroups = computed(() =>
+  groupsStore.items.filter(
+    (g) =>
+      (!g.isArchived && !g.isClosed && (g.scope === 'entry' || g.scope === 'both')) ||
+      g.id === editingEntry.value?.groupId,
+  ),
+);
 
 async function loadEntries(): Promise<void> {
   loading.value = true;
@@ -108,6 +121,8 @@ function openCreate(): void {
   formDate.value = todayIsoDate();
   formAmount.value = '';
   formDescription.value = '';
+  linkWithGroup.value = false;
+  formGroupId.value = selectableGroups.value[0]?.id ?? '';
   formError.value = null;
   modalOpen.value = true;
 }
@@ -117,6 +132,8 @@ function openEdit(entry: EntryItem): void {
   formDate.value = entry.date;
   formAmount.value = entry.amount;
   formDescription.value = entry.description;
+  linkWithGroup.value = Boolean(entry.groupId);
+  formGroupId.value = entry.groupId ?? selectableGroups.value[0]?.id ?? '';
   formError.value = null;
   modalOpen.value = true;
 }
@@ -129,12 +146,19 @@ async function handleSave(): Promise<void> {
     return;
   }
 
+  if (linkWithGroup.value && !formGroupId.value) {
+    formError.value = 'Veuillez sélectionner un groupe ou décocher la case.';
+    return;
+  }
+
   try {
     toPositiveMillimes(formAmount.value);
   } catch {
     formError.value = 'Veuillez saisir un montant strictement positif (max 3 décimales).';
     return;
   }
+
+  const targetGroupId = linkWithGroup.value ? formGroupId.value : null;
 
   saving.value = true;
   try {
@@ -143,6 +167,7 @@ async function handleSave(): Promise<void> {
         date: formDate.value,
         amount: formAmount.value,
         description,
+        groupId: targetGroupId,
       });
       toastStore.success('Entrée mise à jour.');
     } else {
@@ -150,6 +175,7 @@ async function handleSave(): Promise<void> {
         date: formDate.value,
         amount: formAmount.value,
         description,
+        groupId: targetGroupId,
       });
       toastStore.success('Entrée enregistrée.');
     }
@@ -177,8 +203,8 @@ async function handleDelete(): Promise<void> {
   }
 }
 
-onMounted(() => {
-  void loadEntries();
+onMounted(async () => {
+  await Promise.all([groupsStore.load(true), loadEntries()]);
 });
 </script>
 
@@ -363,6 +389,70 @@ onMounted(() => {
             placeholder="Ex. Vente comptoir"
             class="mt-1 block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
           />
+        </div>
+
+        <div class="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+          <label
+            class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer"
+          >
+            <input
+              v-model="linkWithGroup"
+              type="checkbox"
+              class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+            />
+            <span>Associer à un groupe</span>
+          </label>
+
+          <div v-if="linkWithGroup">
+            <label for="entry-grp" class="block text-xs font-medium text-slate-600">
+              Groupe (Entrées ou Entrées &amp; Sorties)
+            </label>
+            <select
+              id="entry-grp"
+              v-model="formGroupId"
+              required
+              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            >
+              <option value="" disabled>Choisir un groupe...</option>
+              <option v-for="grp in selectableGroups" :key="grp.id" :value="grp.id">
+                {{ grp.ref }} — {{ grp.name }}{{ grp.isClosed ? ' (clôturé)' : '' }}
+              </option>
+            </select>
+            <p v-if="selectableGroups.length === 0" class="mt-1 text-xs text-amber-700">
+              Aucun groupe actif de type « Entrées » ou « Entrées &amp; Sorties » disponible.
+            </p>
+          </div>
+        </div>
+
+        <div class="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+          <label class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer">
+            <input
+              v-model="linkWithGroup"
+              type="checkbox"
+              class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+            />
+            <span>Associer à un groupe</span>
+          </label>
+
+          <div v-if="linkWithGroup">
+            <label for="entry-grp" class="block text-xs font-medium text-slate-600">
+              Groupe (Entrées ou Entrées &amp; Sorties)
+            </label>
+            <select
+              id="entry-grp"
+              v-model="formGroupId"
+              required
+              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            >
+              <option value="" disabled>Choisir un groupe...</option>
+              <option v-for="grp in selectableGroups" :key="grp.id" :value="grp.id">
+                {{ grp.ref }} — {{ grp.name }}{{ grp.isClosed ? ' (clôturé)' : '' }}
+              </option>
+            </select>
+            <p v-if="selectableGroups.length === 0" class="mt-1 text-xs text-amber-700">
+              Aucun groupe actif de type « Entrées » ou « Entrées &amp; Sorties » disponible.
+            </p>
+          </div>
         </div>
 
         <div class="flex items-center justify-end gap-3 pt-2">
