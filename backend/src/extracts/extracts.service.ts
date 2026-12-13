@@ -178,7 +178,11 @@ export class ExtractsService {
       }
     }
 
-    if (query.categoryId) {
+    if (query.categoryIds && query.categoryIds.length > 0) {
+      match.categoryId = {
+        $in: query.categoryIds.map((id) => new Types.ObjectId(id)),
+      };
+    } else if (query.categoryId) {
       match.categoryId = new Types.ObjectId(query.categoryId);
     }
 

@@ -232,23 +232,19 @@ onMounted(async () => {
     <!-- Filters Bar (left) + Counter Box (right) on same line -->
     <div class="grid gap-4 lg:grid-cols-12 lg:items-stretch">
       <div class="card p-4 space-y-3 lg:col-span-8 xl:col-span-9">
-        <div class="flex flex-wrap items-end justify-between gap-4">
-          <DateRangePicker v-model:from="filterFrom" v-model:to="filterTo" @change="applyFilters" />
+        <DateRangePicker v-model:from="filterFrom" v-model:to="filterTo" @change="applyFilters" />
 
-          <div class="flex flex-1 min-w-[220px] items-end gap-2">
-            <div class="flex-1">
-              <label class="block text-xs font-medium text-muted">Recherche</label>
-              <input
-                v-model="filterSearch"
-                type="search"
-                placeholder="Rechercher par description ou montant..."
-                class="input mt-1"
-                @input="onSearchInput"
-                @search="applyFilters"
-                @keyup.enter="applyFilters"
-              />
-            </div>
-          </div>
+        <div>
+          <label class="block text-xs font-medium text-muted">Recherche</label>
+          <input
+            v-model="filterSearch"
+            type="search"
+            placeholder="Rechercher par description ou montant..."
+            class="input mt-1"
+            @input="onSearchInput"
+            @search="applyFilters"
+            @keyup.enter="applyFilters"
+          />
         </div>
 
         <div
@@ -256,11 +252,7 @@ onMounted(async () => {
           class="flex items-center justify-between rounded-lg bg-primary-soft px-3 py-2 text-xs text-primary"
         >
           <span>Filtre actif : lignes issues du lot d'import sélectionné.</span>
-          <button
-            type="button"
-            class="font-semibold underline"
-            @click="clearImportBatchFilter"
-          >
+          <button type="button" class="font-semibold underline" @click="clearImportBatchFilter">
             Afficher toutes les entrées
           </button>
         </div>
@@ -274,17 +266,10 @@ onMounted(async () => {
           <span class="text-xs font-semibold uppercase tracking-wide text-muted">
             Total des entrées filtrées
           </span>
-          <span class="badge in num">
-            {{ total }} ligne{{ total > 1 ? 's' : '' }}
-          </span>
+          <span class="badge in num"> {{ total }} ligne{{ total > 1 ? 's' : '' }} </span>
         </div>
         <div class="mt-2 flex items-baseline justify-end">
-          <MoneyText
-            :amount="sumAmount"
-            kind="entry"
-            show-icon
-            class="text-2xl font-bold"
-          />
+          <MoneyText :amount="sumAmount" class="text-2xl font-bold text-income" />
         </div>
       </div>
     </div>

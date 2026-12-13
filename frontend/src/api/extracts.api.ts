@@ -39,6 +39,7 @@ export interface ExtractsFilterParams {
   to?: string;
   q?: string;
   categoryId?: string;
+  categoryIds?: string[];
   groupId?: string;
   importBatchId?: string;
   page?: number;
@@ -52,7 +53,11 @@ export async function fetchExtractsApi(
   if (params.from) cleanParams.from = params.from;
   if (params.to) cleanParams.to = params.to;
   if (params.q?.trim()) cleanParams.q = params.q.trim();
-  if (params.categoryId) cleanParams.categoryId = params.categoryId;
+  if (params.categoryIds && params.categoryIds.length > 0) {
+    cleanParams.categoryIds = params.categoryIds.join(',');
+  } else if (params.categoryId) {
+    cleanParams.categoryId = params.categoryId;
+  }
   if (params.groupId) cleanParams.groupId = params.groupId;
   if (params.importBatchId) cleanParams.importBatchId = params.importBatchId;
   if (params.page) cleanParams.page = params.page;

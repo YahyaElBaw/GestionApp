@@ -119,6 +119,23 @@ export class QueryExtractsDto {
   @IsMongoId({ message: 'Filtre catégorie invalide' })
   categoryId?: string;
 
+  @ApiPropertyOptional({ description: 'Comma-separated category ObjectIds' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => {
+    if (Array.isArray(value)) {
+      return value.map((v) => String(v).trim()).filter(Boolean);
+    }
+    if (typeof value === 'string') {
+      return value
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean);
+    }
+    return value;
+  })
+  @IsMongoId({ each: true, message: 'Filtre catégories invalide' })
+  categoryIds?: string[];
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsMongoId({ message: 'Filtre groupe invalide' })

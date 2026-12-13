@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { ChevronDown } from 'lucide-vue-next';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   createExtractApi,
@@ -40,7 +41,9 @@ const loading = ref(true);
 const filterFrom = ref('');
 const filterTo = ref('');
 const filterSearch = ref('');
-const filterCategoryId = ref('');
+const filterCategoryIds = ref<string[]>([]);
+const categoryDropdownOpen = ref(false);
+const categoryDropdownRef = ref<HTMLElement | null>(null);
 const filterImportBatchId = ref(
   typeof route.query.importBatchId === 'string' ? route.query.importBatchId : '',
 );
@@ -81,7 +84,7 @@ async function loadExtracts(): Promise<void> {
       from: filterFrom.value || undefined,
       to: filterTo.value || undefined,
       q: filterSearch.value || undefined,
-      categoryId: filterCategoryId.value || undefined,
+      categoryIds: filterCategoryIds.value.length > 0 ? filterCategoryIds.value : undefined,
       importBatchId: filterImportBatchId.value || undefined,
       page: page.value,
       limit: limit.value,
@@ -97,6 +100,42 @@ async function loadExtracts(): Promise<void> {
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+const categoryFilterLabel = computed(() => {
+  if (filterCategoryIds.value.length === 0) {
+    return 'Toutes les catégories';
+  }
+  if (filterCategoryIds.value.length === 1) {
+    const found = categoriesStore.items.find((c) => c.id === filterCategoryIds.value[0]);
+    return found?.name ?? '1 catégorie';
+  }
+  return `${filterCategoryIds.value.length} catégories`;
+});
+
+function toggleFilterCategory(id: string): void {
+  if (filterCategoryIds.value.includes(id)) {
+    filterCategoryIds.value = filterCategoryIds.value.filter((c) => c !== id);
+  } else {
+    filterCategoryIds.value = [...filterCategoryIds.value, id];
+  }
+  applyFilters();
+}
+
+function clearFilterCategories(): void {
+  filterCategoryIds.value = [];
+  categoryDropdownOpen.value = false;
+  applyFilters();
+}
+
+function handleDocumentClick(event: MouseEvent): void {
+  if (
+    categoryDropdownOpen.value &&
+    categoryDropdownRef.value &&
+    !categoryDropdownRef.value.contains(event.target as Node)
+  ) {
+    categoryDropdownOpen.value = false;
+  }
+}
 
 function applyFilters(): void {
   if (searchTimer) {
@@ -220,7 +259,12 @@ async function handleDelete(): Promise<void> {
 }
 
 onMounted(async () => {
+  window.addEventListener('click', handleDocumentClick);
   await Promise.all([categoriesStore.load(true), groupsStore.load(true), loadExtracts()]);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('click', handleDocumentClick);
 });
 </script>
 
@@ -243,37 +287,67 @@ onMounted(async () => {
     <!-- Filters Bar (left) + Counter Box (right) on same line -->
     <div class="grid gap-4 lg:grid-cols-12 lg:items-stretch">
       <div class="card p-4 space-y-3 lg:col-span-8 xl:col-span-9">
-        <DateRangePicker v-model:from="filterFrom" v-model:to="filterTo" @change="applyFilters" />
+        <div class="flex flex-wrap items-end gap-4">
+          <DateRangePicker v-model:from="filterFrom" v-model:to="filterTo" @change="applyFilters" />
 
-        <div class="grid gap-3 sm:grid-cols-3 items-end">
-          <div>
-            <label class="block text-xs font-medium text-muted">Catégorie</label>
-            <select
-              v-model="filterCategoryId"
-              class="input mt-1"
-              @change="applyFilters"
+          <div ref="categoryDropdownRef" class="relative min-w-[220px] flex-1">
+            <label class="block text-xs font-medium text-muted">Catégories</label>
+            <button
+              type="button"
+              class="input mt-1 flex items-center justify-between text-left"
+              @click="categoryDropdownOpen = !categoryDropdownOpen"
             >
-              <option value="">Toutes les catégories</option>
-              <option v-for="cat in categoriesStore.items" :key="cat.id" :value="cat.id">
-                {{ cat.name }}{{ cat.isArchived ? ' (archivé)' : '' }}
-              </option>
-            </select>
-          </div>
+              <span class="truncate">{{ categoryFilterLabel }}</span>
+              <ChevronDown :size="16" :stroke-width="1.75" class="shrink-0 text-muted" />
+            </button>
 
-          <div class="sm:col-span-2 flex items-end gap-2">
-            <div class="flex-1">
-              <label class="block text-xs font-medium text-muted">Recherche</label>
-              <input
-                v-model="filterSearch"
-                type="search"
-                placeholder="Rechercher par description ou montant..."
-                class="input mt-1"
-                @input="onSearchInput"
-                @search="applyFilters"
-                @keyup.enter="applyFilters"
-              />
+            <div
+              v-if="categoryDropdownOpen"
+              class="card absolute left-0 right-0 z-30 mt-1.5 max-h-64 overflow-y-auto p-2 shadow-pop"
+            >
+              <button
+                type="button"
+                class="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-primary hover:bg-surface-2"
+                @click="clearFilterCategories"
+              >
+                <span>Toutes les catégories</span>
+                <span v-if="filterCategoryIds.length === 0">✓</span>
+              </button>
+              <div class="my-1 border-t border-border" />
+              <label
+                v-for="cat in categoriesStore.items"
+                :key="cat.id"
+                class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-text hover:bg-surface-2"
+              >
+                <input
+                  type="checkbox"
+                  :checked="filterCategoryIds.includes(cat.id)"
+                  class="h-4 w-4 rounded border-border-strong text-primary focus:ring-primary"
+                  @change="toggleFilterCategory(cat.id)"
+                />
+                <span
+                  class="h-2.5 w-2.5 shrink-0 rounded-full"
+                  :style="{ backgroundColor: cat.color }"
+                />
+                <span class="truncate">
+                  {{ cat.name }}{{ cat.isArchived ? ' (archivé)' : '' }}
+                </span>
+              </label>
             </div>
           </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-muted">Recherche</label>
+          <input
+            v-model="filterSearch"
+            type="search"
+            placeholder="Rechercher par description ou montant..."
+            class="input mt-1"
+            @input="onSearchInput"
+            @search="applyFilters"
+            @keyup.enter="applyFilters"
+          />
         </div>
 
         <div
@@ -281,11 +355,7 @@ onMounted(async () => {
           class="flex items-center justify-between rounded-lg bg-primary-soft px-3 py-2 text-xs text-primary"
         >
           <span>Filtre actif : lignes issues du lot d'import sélectionné.</span>
-          <button
-            type="button"
-            class="font-semibold underline"
-            @click="clearImportBatchFilter"
-          >
+          <button type="button" class="font-semibold underline" @click="clearImportBatchFilter">
             Afficher toutes les sorties
           </button>
         </div>
@@ -299,17 +369,10 @@ onMounted(async () => {
           <span class="text-xs font-semibold uppercase tracking-wide text-muted">
             Total des sorties filtrées
           </span>
-          <span class="badge out num">
-            {{ total }} ligne{{ total > 1 ? 's' : '' }}
-          </span>
+          <span class="badge out num"> {{ total }} ligne{{ total > 1 ? 's' : '' }} </span>
         </div>
         <div class="mt-2 flex items-baseline justify-end">
-          <MoneyText
-            :amount="sumAmount"
-            kind="extract"
-            show-icon
-            class="text-2xl font-bold"
-          />
+          <MoneyText :amount="sumAmount" class="text-2xl font-bold text-expense" />
         </div>
       </div>
     </div>
