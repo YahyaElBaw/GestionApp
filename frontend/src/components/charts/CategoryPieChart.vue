@@ -9,8 +9,8 @@ import {
 } from 'chart.js';
 import { computed } from 'vue';
 import { Pie } from 'vue-chartjs';
+import { isDark } from '../../composables/useTheme';
 import { useSettingsStore } from '../../stores/settings';
-import { useThemeStore } from '../../stores/theme';
 import { formatTND, toMillimes } from '../../utils/money';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
@@ -26,7 +26,6 @@ const props = defineProps<{
 }>();
 
 const settingsStore = useSettingsStore();
-const themeStore = useThemeStore();
 
 const chartData = computed<ChartData<'pie'>>(() => ({
   labels: props.items.map((i) => i.categoryName),
@@ -35,7 +34,7 @@ const chartData = computed<ChartData<'pie'>>(() => ({
       data: props.items.map((i) => toMillimes(i.amount) / 1000),
       backgroundColor: props.items.map((i) => i.color),
       borderWidth: 2,
-      borderColor: themeStore.isDark ? '#111827' : '#FFFFFF',
+      borderColor: isDark.value ? '#111827' : '#FFFFFF',
     },
   ],
 }));
@@ -47,7 +46,7 @@ const chartOptions = computed<ChartOptions<'pie'>>(() => ({
     legend: {
       position: 'bottom',
       labels: {
-        color: themeStore.isDark ? '#94A3B8' : '#64748B',
+        color: isDark.value ? '#94A3B8' : '#64748B',
         boxWidth: 12,
         padding: 14,
       },

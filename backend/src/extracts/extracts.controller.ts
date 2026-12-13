@@ -8,6 +8,7 @@ import {
 } from '@nestjs/swagger';
 import { AUTH_COOKIE_NAME } from '../common/cookie.util';
 import { AuthenticatedUser, CurrentUser } from '../common/decorators/current-user.decorator';
+import { Roles } from '../common/decorators/roles.decorator';
 import { CreateExtractDto, QueryExtractsDto, UpdateExtractDto } from './dto/extract.dto';
 import { ExtractsService } from './extracts.service';
 
@@ -33,6 +34,7 @@ export class ExtractsController {
   }
 
   @Patch(':id')
+  @Roles('admin')
   @ApiOperation({ summary: 'Update an existing extract' })
   @ApiOkResponse({ description: 'Updated extract' })
   async update(@Param('id') id: string, @Body() dto: UpdateExtractDto) {
@@ -41,6 +43,7 @@ export class ExtractsController {
   }
 
   @Delete(':id')
+  @Roles('admin')
   @ApiOperation({ summary: 'Soft-delete an extract (Rule R5)' })
   @ApiOkResponse({ description: 'Soft-deleted extract' })
   remove(@Param('id') id: string) {

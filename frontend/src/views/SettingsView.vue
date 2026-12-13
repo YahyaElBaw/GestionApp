@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { extractApiErrorMessage } from '../api/http';
+import { useAuthStore } from '../stores/auth';
 import { useSettingsStore } from '../stores/settings';
 import { useToastStore } from '../stores/toast';
 
+const authStore = useAuthStore();
+const isAdmin = computed(() => authStore.user?.role === 'admin');
 const settingsStore = useSettingsStore();
 const toastStore = useToastStore();
 
@@ -105,6 +108,7 @@ async function handleLogoSelected(event: Event): Promise<void> {
         </div>
 
         <label
+          v-if="isAdmin"
           class="inline-flex cursor-pointer items-center rounded-lg border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text shadow-card hover:bg-surface-2"
         >
           <span>{{ uploadingLogo ? 'Téléversement...' : 'Choisir un logo (PNG/JPG)' }}</span>
@@ -137,7 +141,8 @@ async function handleLogoSelected(event: Event): Promise<void> {
             type="text"
             required
             maxlength="120"
-            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            :disabled="!isAdmin"
+            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-65"
           />
         </div>
 
@@ -149,7 +154,8 @@ async function handleLogoSelected(event: Event): Promise<void> {
             type="text"
             maxlength="255"
             placeholder="Ex. Avenue Habib Bourguiba, Tunis"
-            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            :disabled="!isAdmin"
+            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-65"
           />
         </div>
 
@@ -161,7 +167,8 @@ async function handleLogoSelected(event: Event): Promise<void> {
             type="text"
             maxlength="60"
             placeholder="Ex. +216 71 000 000"
-            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            :disabled="!isAdmin"
+            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-65"
           />
         </div>
 
@@ -174,12 +181,13 @@ async function handleLogoSelected(event: Event): Promise<void> {
             required
             maxlength="10"
             placeholder="TND"
-            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 font-mono text-sm uppercase text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            :disabled="!isAdmin"
+            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 font-mono text-sm uppercase text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-65"
           />
         </div>
       </div>
 
-      <div class="flex justify-end pt-2">
+      <div v-if="isAdmin" class="flex justify-end pt-2">
         <button
           type="submit"
           :disabled="saving"
@@ -188,6 +196,9 @@ async function handleLogoSelected(event: Event): Promise<void> {
           {{ saving ? 'Enregistrement...' : 'Enregistrer les paramètres' }}
         </button>
       </div>
+      <p v-else class="text-xs text-muted">
+        Seuls les administrateurs peuvent modifier les paramètres de l'entreprise.
+      </p>
     </form>
   </div>
 </template>

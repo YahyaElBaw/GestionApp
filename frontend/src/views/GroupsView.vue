@@ -8,6 +8,7 @@ import DataTable from '../components/DataTable.vue';
 import Modal from '../components/Modal.vue';
 import MoneyInput from '../components/MoneyInput.vue';
 import MoneyText from '../components/MoneyText.vue';
+import { useAuthStore } from '../stores/auth';
 import { useGroupsStore } from '../stores/groups';
 import { useToastStore } from '../stores/toast';
 import { formatDateDisplay, todayIsoDate } from '../utils/date';
@@ -15,6 +16,8 @@ import { toMillimes } from '../utils/money';
 
 const router = useRouter();
 const groupsStore = useGroupsStore();
+const authStore = useAuthStore();
+const isAdmin = computed(() => authStore.user?.role === 'admin');
 const toastStore = useToastStore();
 
 const showArchived = ref(false);
@@ -212,7 +215,7 @@ async function handleDelete(): Promise<void> {
             <th class="px-5 py-3.5 text-right">Montant</th>
             <th class="px-5 py-3.5 text-right">Sorties</th>
             <th class="px-5 py-3.5 text-right">Reste</th>
-            <th class="px-5 py-3.5 text-right">Actions</th>
+            <th v-if="isAdmin" class="px-5 py-3.5 text-right">Actions</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-border bg-surface">
@@ -280,7 +283,7 @@ async function handleDelete(): Promise<void> {
             <td class="whitespace-nowrap px-5 py-4 text-right font-bold">
               <MoneyText :amount="grp.remainingAmount" colored />
             </td>
-            <td class="whitespace-nowrap px-5 py-4 text-right" @click.stop>
+            <td v-if="isAdmin" class="whitespace-nowrap px-5 py-4 text-right" @click.stop>
               <div class="inline-flex items-center gap-1.5">
                 <button
                   type="button"

@@ -8,6 +8,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { AUTH_COOKIE_NAME } from '../common/cookie.util';
+import { Roles } from '../common/decorators/roles.decorator';
 import { ArchiveGroupDto, CloseGroupDto, CreateGroupDto, UpdateGroupDto } from './dto/group.dto';
 import { GroupsService } from './groups.service';
 
@@ -43,6 +44,7 @@ export class GroupsController {
   }
 
   @Patch(':id')
+  @Roles('admin')
   @ApiOperation({ summary: 'Update a sortie group' })
   @ApiOkResponse({ description: 'Updated group' })
   async update(@Param('id') id: string, @Body() dto: UpdateGroupDto) {
@@ -51,6 +53,7 @@ export class GroupsController {
   }
 
   @Patch(':id/close')
+  @Roles('admin')
   @ApiOperation({ summary: 'Close or reopen a sortie group' })
   @ApiOkResponse({ description: 'Updated group closed status' })
   async close(@Param('id') id: string, @Body() dto: CloseGroupDto) {
@@ -59,6 +62,7 @@ export class GroupsController {
   }
 
   @Patch(':id/archive')
+  @Roles('admin')
   @ApiOperation({ summary: 'Archive or unarchive a group' })
   @ApiOkResponse({ description: 'Updated group archive status' })
   async archive(@Param('id') id: string, @Body() dto: ArchiveGroupDto) {
@@ -67,6 +71,7 @@ export class GroupsController {
   }
 
   @Delete(':id')
+  @Roles('admin')
   @ApiOperation({ summary: 'Delete an empty group (409 if it contains extracts, Rule R6)' })
   @ApiOkResponse({ description: 'Deleted group' })
   remove(@Param('id') id: string) {

@@ -11,8 +11,8 @@ import {
 } from 'chart.js';
 import { computed } from 'vue';
 import { Bar } from 'vue-chartjs';
+import { isDark } from '../../composables/useTheme';
 import { useSettingsStore } from '../../stores/settings';
-import { useThemeStore } from '../../stores/theme';
 import { formatTND, toMillimes } from '../../utils/money';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
@@ -27,7 +27,6 @@ const props = defineProps<{
 }>();
 
 const settingsStore = useSettingsStore();
-const themeStore = useThemeStore();
 
 const chartData = computed<ChartData<'bar'>>(() => ({
   labels: props.items.map((i) => i.label),
@@ -35,13 +34,13 @@ const chartData = computed<ChartData<'bar'>>(() => ({
     {
       label: 'Entrées',
       data: props.items.map((i) => toMillimes(i.entries) / 1000),
-      backgroundColor: themeStore.isDark ? '#34D399' : '#059669',
+      backgroundColor: isDark.value ? '#34D399' : '#059669',
       borderRadius: 6,
     },
     {
       label: 'Sorties',
       data: props.items.map((i) => toMillimes(i.extracts) / 1000),
-      backgroundColor: themeStore.isDark ? '#FB7185' : '#E11D48',
+      backgroundColor: isDark.value ? '#FB7185' : '#E11D48',
       borderRadius: 6,
     },
   ],
@@ -54,7 +53,7 @@ const chartOptions = computed<ChartOptions<'bar'>>(() => ({
     legend: {
       position: 'bottom',
       labels: {
-        color: themeStore.isDark ? '#94A3B8' : '#64748B',
+        color: isDark.value ? '#94A3B8' : '#64748B',
       },
     },
     tooltip: {
@@ -72,7 +71,7 @@ const chartOptions = computed<ChartOptions<'bar'>>(() => ({
   scales: {
     x: {
       ticks: {
-        color: themeStore.isDark ? '#94A3B8' : '#64748B',
+        color: isDark.value ? '#94A3B8' : '#64748B',
       },
       grid: {
         display: false,
@@ -81,10 +80,10 @@ const chartOptions = computed<ChartOptions<'bar'>>(() => ({
     y: {
       beginAtZero: true,
       ticks: {
-        color: themeStore.isDark ? '#94A3B8' : '#64748B',
+        color: isDark.value ? '#94A3B8' : '#64748B',
       },
       grid: {
-        color: themeStore.isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)',
+        color: isDark.value ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)',
       },
     },
   },

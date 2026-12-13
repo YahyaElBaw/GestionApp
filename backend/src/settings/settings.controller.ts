@@ -21,6 +21,7 @@ import {
 import { Response } from 'express';
 import { AUTH_COOKIE_NAME } from '../common/cookie.util';
 import { Public } from '../common/decorators/public.decorator';
+import { Roles } from '../common/decorators/roles.decorator';
 import { UpdateSettingsDto } from './dto/settings.dto';
 import { SettingsService, UploadedLogoFile } from './settings.service';
 
@@ -39,6 +40,7 @@ export class SettingsController {
   }
 
   @Patch()
+  @Roles('admin')
   @ApiOperation({ summary: 'Update company name, address, phone, or currency' })
   @ApiOkResponse({ description: 'Updated settings' })
   async updateSettings(@Body() dto: UpdateSettingsDto) {
@@ -47,6 +49,7 @@ export class SettingsController {
   }
 
   @Post('logo')
+  @Roles('admin')
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: 1024 * 1024 + 1024 },

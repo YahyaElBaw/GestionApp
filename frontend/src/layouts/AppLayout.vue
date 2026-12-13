@@ -22,7 +22,7 @@ import { computed, onMounted, ref, type Component } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useSettingsStore } from '../stores/settings';
-import { useThemeStore } from '../stores/theme';
+import { useTheme } from '../composables/useTheme';
 import { useToastStore } from '../stores/toast';
 
 interface NavItem {
@@ -51,7 +51,7 @@ const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
 const settingsStore = useSettingsStore();
-const themeStore = useThemeStore();
+const { isDark, toggleTheme } = useTheme();
 const toastStore = useToastStore();
 
 const sidebarOpen = ref(false);
@@ -265,10 +265,10 @@ onMounted(() => {
           <button
             type="button"
             class="inline-flex h-9 w-9 items-center justify-center rounded-control border border-border bg-surface text-muted hover:bg-surface-2 hover:text-text"
-            :aria-label="themeStore.isDark ? 'Passer au thème clair' : 'Passer au thème sombre'"
-            @click="themeStore.toggle"
+            :aria-label="isDark ? 'Passer au thème clair' : 'Passer au thème sombre'"
+            @click="toggleTheme($event)"
           >
-            <Sun v-if="themeStore.isDark" :size="18" :stroke-width="1.75" />
+            <Sun v-if="isDark" :size="18" :stroke-width="1.75" />
             <Moon v-else :size="18" :stroke-width="1.75" />
           </button>
         </div>

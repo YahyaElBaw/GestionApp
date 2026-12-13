@@ -8,6 +8,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { AUTH_COOKIE_NAME } from '../common/cookie.util';
+import { Roles } from '../common/decorators/roles.decorator';
 import { CategoriesService } from './categories.service';
 import { ArchiveCategoryDto, CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
 
@@ -34,6 +35,7 @@ export class CategoriesController {
   }
 
   @Patch(':id')
+  @Roles('admin')
   @ApiOperation({ summary: 'Update a category' })
   @ApiOkResponse({ description: 'Updated category' })
   async update(@Param('id') id: string, @Body() dto: UpdateCategoryDto) {
@@ -42,6 +44,7 @@ export class CategoriesController {
   }
 
   @Patch(':id/archive')
+  @Roles('admin')
   @ApiOperation({ summary: 'Archive or unarchive a category' })
   @ApiOkResponse({ description: 'Updated category archive status' })
   async archive(@Param('id') id: string, @Body() dto: ArchiveCategoryDto) {
@@ -50,6 +53,7 @@ export class CategoriesController {
   }
 
   @Delete(':id')
+  @Roles('admin')
   @ApiOperation({ summary: 'Delete an unused category (409 if used by extracts, Rule R6)' })
   @ApiOkResponse({ description: 'Deleted category' })
   remove(@Param('id') id: string) {

@@ -12,6 +12,7 @@ import Modal from '../components/Modal.vue';
 import MoneyInput from '../components/MoneyInput.vue';
 import MoneyText from '../components/MoneyText.vue';
 import StatCard from '../components/StatCard.vue';
+import { useAuthStore } from '../stores/auth';
 import { useCategoriesStore } from '../stores/categories';
 import { useGroupsStore } from '../stores/groups';
 import { useToastStore } from '../stores/toast';
@@ -36,6 +37,8 @@ interface UnifiedGroupOperation {
 
 const route = useRoute();
 const router = useRouter();
+const authStore = useAuthStore();
+const isAdmin = computed(() => authStore.user?.role === 'admin');
 const groupsStore = useGroupsStore();
 const categoriesStore = useCategoriesStore();
 const toastStore = useToastStore();
@@ -428,6 +431,7 @@ onMounted(async () => {
           + Ajouter une sortie
         </button>
         <button
+          v-if="isAdmin"
           type="button"
           class="rounded-xl border border-warning/30 bg-surface px-3.5 py-2.5 text-sm font-semibold text-warning shadow-card hover:bg-warning-soft"
           @click="toggleClosed"
@@ -571,7 +575,7 @@ onMounted(async () => {
               <th class="px-6 py-3.5">Description</th>
               <th class="px-6 py-3.5">Catégorie</th>
               <th class="px-6 py-3.5 text-right">Montant</th>
-              <th class="px-6 py-3.5 text-right">Actions</th>
+              <th v-if="isAdmin" class="px-6 py-3.5 text-right">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-border bg-surface">
@@ -614,7 +618,7 @@ onMounted(async () => {
               >
                 {{ op.kind === 'entry' ? '+' : '-' }}<MoneyText :amount="op.amount" />
               </td>
-              <td class="whitespace-nowrap px-6 py-4 text-right">
+              <td v-if="isAdmin" class="whitespace-nowrap px-6 py-4 text-right">
                 <div class="inline-flex items-center gap-2">
                   <button
                     type="button"

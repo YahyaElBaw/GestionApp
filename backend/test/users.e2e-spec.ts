@@ -106,6 +106,24 @@ describe('Users Management (e2e)', () => {
       .post('/api/imports/000000000000000000000000/rollback')
       .send({ force: false })
       .expect(403);
+    // Standard user cannot edit or delete any resource (403 Forbidden)
+    const fakeId = '000000000000000000000000';
+    await userAgent.patch(`/api/categories/${fakeId}`).send({ name: 'X' }).expect(403);
+    await userAgent
+      .patch(`/api/categories/${fakeId}/archive`)
+      .send({ isArchived: true })
+      .expect(403);
+    await userAgent.delete(`/api/categories/${fakeId}`).expect(403);
+    await userAgent.patch(`/api/entries/${fakeId}`).send({ description: 'X' }).expect(403);
+    await userAgent.delete(`/api/entries/${fakeId}`).expect(403);
+    await userAgent.patch(`/api/extracts/${fakeId}`).send({ description: 'X' }).expect(403);
+    await userAgent.delete(`/api/extracts/${fakeId}`).expect(403);
+    await userAgent.patch(`/api/groups/${fakeId}`).send({ name: 'X' }).expect(403);
+    await userAgent.patch(`/api/groups/${fakeId}/close`).send({ isClosed: true }).expect(403);
+    await userAgent.patch(`/api/groups/${fakeId}/archive`).send({ isArchived: true }).expect(403);
+    await userAgent.delete(`/api/groups/${fakeId}`).expect(403);
+    await userAgent.patch('/api/settings').send({ companyName: 'X' }).expect(403);
+    await userAgent.post('/api/settings/logo').expect(403);
 
     // 6. Admin cannot delete own account (400)
     await adminAgent.delete(`/api/users/${adminId}`).expect(400);

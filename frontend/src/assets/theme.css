@@ -1,143 +1,912 @@
+/* =====================================================================
+   THEME.CSS — "AURORA" design system for GESTION (Vue 3 + Tailwind)
+   Import once in main.ts AFTER tailwind:  import './assets/theme.css'
+   Light + dark, colorful, smooth. Tokens are RGB channels so Tailwind
+   can use alpha:  bg-primary/10, text-income, border-border/60 ...
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   1. TOKENS — LIGHT
+   --------------------------------------------------------------------- */
 :root {
-  --bg: 248 250 252;
-  --surface: 255 255 255;
-  --surface-2: 241 245 249;
-  --border: 226 232 240;
-  --border-strong: 203 213 225;
+  color-scheme: light;
 
-  --text: 15 23 42;
-  --muted: 100 116 139;
-  --subtle: 148 163 184;
+  /* surfaces */
+  --bg: 245 247 251; /* #F5F7FB  page                    */
+  --surface: 255 255 255; /* #FFFFFF  cards                   */
+  --surface-2: 241 244 250; /* #F1F4FA  table head, inputs hover*/
+  --surface-3: 232 236 246; /* #E8ECF6  pressed / selected      */
+  --border: 226 231 241; /* #E2E7F1                          */
+  --border-strong: 203 211 227; /* #CBD3E3                          */
 
-  --primary: 79 70 229;
-  --primary-hover: 67 56 202;
-  --primary-soft: 238 242 255;
+  /* text */
+  --text: 17 24 39; /* #111827 */
+  --text-muted: 75 85 105; /* #4B5569 */
+  --text-subtle: 112 122 143; /* #707A8F */
 
-  --income: 5 150 105;
-  --income-soft: 209 250 229;
-  --expense: 225 29 72;
-  --expense-soft: 255 228 230;
-  --warning: 217 119 6;
-  --warning-soft: 254 243 199;
-  --info: 37 99 235;
-  --info-soft: 219 234 254;
+  /* brand: indigo -> violet */
+  --primary: 79 70 229; /* #4F46E5 */
+  --primary-2: 124 58 237; /* #7C3AED */
+  --primary-soft: 238 240 255; /* #EEF0FF */
+
+  /* money */
+  --income: 5 150 105; /* #059669 emerald */
+  --income-2: 13 148 136; /* #0D9488 teal    */
+  --income-soft: 230 250 242; /* #E6FAF2 */
+  --expense: 225 29 72; /* #E11D48 rose    */
+  --expense-2: 234 88 12; /* #EA580C orange  */
+  --expense-soft: 255 238 241; /* #FFEEF1 */
+  --balance: 79 70 229; /* #4F46E5 indigo  */
+  --balance-2: 2 132 199; /* #0284C7 sky     */
+
+  /* status */
+  --warning: 217 119 6; /* #D97706 */
+  --warning-soft: 255 248 230;
+  --info: 2 132 199; /* #0284C7 */
+  --info-soft: 232 246 255;
+
+  --ring: 99 102 241;
+
+  /* aurora background blobs (opacity is in the gradient) */
+  --aurora-1: rgb(99 102 241 / 0.14); /* indigo */
+  --aurora-2: rgb(168 85 247 / 0.12); /* violet */
+  --aurora-3: rgb(20 184 166 / 0.1); /* teal   */
+
+  /* shadows (colored, soft) */
+  --shadow-card: 0 1px 2px rgb(17 24 39 / 0.04), 0 4px 16px rgb(79 70 229 / 0.06);
+  --shadow-hover: 0 2px 4px rgb(17 24 39 / 0.05), 0 12px 32px rgb(79 70 229 / 0.12);
+  --shadow-pop: 0 12px 40px rgb(17 24 39 / 0.14);
+  --shadow-glow-primary: 0 8px 24px rgb(79 70 229 / 0.35);
+  --shadow-glow-income: 0 8px 24px rgb(5 150 105 / 0.3);
+  --shadow-glow-expense: 0 8px 24px rgb(225 29 72 / 0.3);
+
+  /* glass */
+  --glass-bg: rgb(255 255 255 / 0.72);
+  --glass-border: rgb(255 255 255 / 0.65);
+
+  /* motion */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --t-fast: 150ms;
+  --t-base: 220ms;
+  --t-slow: 320ms;
 }
 
+/* ---------------------------------------------------------------------
+   2. TOKENS — DARK (deep navy, glowing accents)
+   --------------------------------------------------------------------- */
 .dark {
-  --bg: 11 18 32;
-  --surface: 17 24 39;
-  --surface-2: 30 41 59;
-  --border: 31 41 55;
-  --border-strong: 51 65 85;
+  color-scheme: dark;
 
-  --text: 241 245 249;
-  --muted: 148 163 184;
-  --subtle: 100 116 139;
+  --bg: 7 11 22; /* #070B16 */
+  --surface: 14 20 36; /* #0E1424 */
+  --surface-2: 21 29 50; /* #151D32 */
+  --surface-3: 30 40 66; /* #1E2842 */
+  --border: 30 39 62; /* #1E273E */
+  --border-strong: 48 60 92; /* #303C5C */
 
-  --primary: 99 102 241;
-  --primary-hover: 129 140 248;
-  --primary-soft: 30 27 75;
+  --text: 232 236 245; /* #E8ECF5 */
+  --text-muted: 178 188 210; /* #B2BCD2 */
+  --text-subtle: 128 140 168; /* #808CA8 */
 
-  --income: 52 211 153;
-  --income-soft: 6 78 59;
-  --expense: 251 113 133;
-  --expense-soft: 76 5 25;
+  --primary: 129 140 248; /* #818CF8 */
+  --primary-2: 167 139 250; /* #A78BFA */
+  --primary-soft: 30 30 74; /* #1E1E4A */
+
+  --income: 52 211 153; /* #34D399 */
+  --income-2: 45 212 191; /* #2DD4BF */
+  --income-soft: 8 47 38;
+  --expense: 251 113 133; /* #FB7185 */
+  --expense-2: 251 146 60; /* #FB923C */
+  --expense-soft: 64 14 30;
+  --balance: 129 140 248;
+  --balance-2: 56 189 248; /* #38BDF8 */
+
   --warning: 251 191 36;
-  --warning-soft: 69 26 3;
-  --info: 96 165 250;
-  --info-soft: 23 37 84;
+  --warning-soft: 55 38 6;
+  --info: 56 189 248;
+  --info-soft: 8 42 64;
+
+  --ring: 165 180 252;
+
+  --aurora-1: rgb(99 102 241 / 0.22);
+  --aurora-2: rgb(168 85 247 / 0.16);
+  --aurora-3: rgb(6 182 212 / 0.12);
+
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px rgb(0 0 0 / 0.35);
+  --shadow-hover:
+    0 1px 0 rgb(255 255 255 / 0.05) inset, 0 16px 40px rgb(0 0 0 / 0.45),
+    0 0 0 1px rgb(129 140 248 / 0.18);
+  --shadow-pop: 0 20px 50px rgb(0 0 0 / 0.55);
+  --shadow-glow-primary: 0 8px 28px rgb(129 140 248 / 0.35);
+  --shadow-glow-income: 0 8px 28px rgb(52 211 153 / 0.28);
+  --shadow-glow-expense: 0 8px 28px rgb(251 113 133 / 0.28);
+
+  --glass-bg: rgb(14 20 36 / 0.7);
+  --glass-border: rgb(255 255 255 / 0.06);
 }
 
-/* Fade (modal backdrop, empty states) */
+/* ---------------------------------------------------------------------
+   3. GRADIENTS
+   --------------------------------------------------------------------- */
+:root,
+.dark {
+  --grad-primary: linear-gradient(135deg, rgb(var(--primary)) 0%, rgb(var(--primary-2)) 100%);
+  --grad-income: linear-gradient(135deg, rgb(var(--income)) 0%, rgb(var(--income-2)) 100%);
+  --grad-expense: linear-gradient(135deg, rgb(var(--expense)) 0%, rgb(var(--expense-2)) 100%);
+  --grad-balance: linear-gradient(
+    135deg,
+    rgb(var(--balance)) 0%,
+    rgb(var(--primary-2)) 55%,
+    rgb(var(--balance-2)) 120%
+  );
+  --grad-border: linear-gradient(
+    135deg,
+    rgb(var(--primary) / 0.5),
+    rgb(var(--primary-2) / 0.15),
+    rgb(var(--income-2) / 0.4)
+  );
+}
+/* Gradient buttons/cards keep strong (600-level) colors in dark mode
+   so white text stays readable */
+.dark {
+  --grad-primary: linear-gradient(135deg, #5b5bf0 0%, #7c3aed 100%);
+  --grad-income: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+  --grad-expense: linear-gradient(135deg, #e11d48 0%, #ea580c 100%);
+  --grad-balance: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #0284c7 120%);
+}
+
+/* ---------------------------------------------------------------------
+   4. BASE
+   --------------------------------------------------------------------- */
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+body {
+  background: rgb(var(--bg));
+  color: rgb(var(--text));
+  font-family: 'Inter Variable', system-ui, sans-serif;
+  font-feature-settings: 'cv11', 'ss01';
+  font-size: 15px;
+  line-height: 1.6;
+}
+::selection {
+  background: rgb(var(--primary) / 0.22);
+}
+
+/* Aurora background: put <div class="aurora" aria-hidden="true"></div>
+   as first child of the app shell */
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.aurora::before,
+.aurora::after {
+  content: '';
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(80px);
+  animation: aurora-float 22s var(--ease) infinite alternate;
+}
+.aurora::before {
+  width: 620px;
+  height: 620px;
+  top: -220px;
+  right: -120px;
+  background:
+    radial-gradient(circle, var(--aurora-1), transparent 70%),
+    radial-gradient(circle at 30% 70%, var(--aurora-2), transparent 60%);
+}
+.aurora::after {
+  width: 520px;
+  height: 520px;
+  bottom: -200px;
+  left: 120px;
+  background: radial-gradient(circle, var(--aurora-3), transparent 70%);
+  animation-delay: -8s;
+}
+@keyframes aurora-float {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(-40px, 30px, 0) scale(1.08);
+  }
+}
+
+/* Focus ring (keyboard only) */
+:focus-visible {
+  outline: 2px solid rgb(var(--ring));
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* Scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--border-strong)) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgb(var(--border-strong));
+  border-radius: 9999px;
+  border: 3px solid rgb(var(--bg));
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--text-subtle));
+}
+
+/* Numbers */
+.num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* ---------------------------------------------------------------------
+   5. SURFACES
+   --------------------------------------------------------------------- */
+.glass {
+  background: var(--glass-bg);
+  backdrop-filter: saturate(160%) blur(14px);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  border: 1px solid var(--glass-border);
+}
+.card {
+  background: rgb(var(--surface));
+  border: 1px solid rgb(var(--border) / 0.8);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+  transition:
+    box-shadow var(--t-base) var(--ease),
+    transform var(--t-base) var(--ease),
+    border-color var(--t-base) var(--ease);
+}
+.dark .card {
+  background: rgb(var(--surface) / 0.82);
+  backdrop-filter: blur(10px);
+}
+.card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+  border-color: rgb(var(--primary) / 0.25);
+}
+/* Card with a soft gradient border (use for highlighted cards) */
+.card-gradient-border {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(rgb(var(--surface)), rgb(var(--surface))) padding-box,
+    var(--grad-border) border-box;
+}
+
+/* ---------------------------------------------------------------------
+   6. STAT CARDS
+   --------------------------------------------------------------------- */
+/* Full-color hero card (balance) */
+.stat-hero {
+  position: relative;
+  overflow: hidden;
+  color: #fff;
+  background: var(--grad-balance);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: var(--shadow-glow-primary);
+}
+.stat-hero::before,
+.stat-hero::after {
+  /* decorative circles */
+  content: '';
+  position: absolute;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.1);
+}
+.stat-hero::before {
+  width: 220px;
+  height: 220px;
+  top: -90px;
+  right: -60px;
+}
+.stat-hero::after {
+  width: 140px;
+  height: 140px;
+  bottom: -70px;
+  right: 90px;
+  background: rgb(255 255 255 / 0.07);
+}
+.stat-hero .label {
+  color: rgb(255 255 255 / 0.82);
+  font-size: 13px;
+  font-weight: 500;
+}
+.stat-hero .value {
+  font-size: 36px;
+  font-weight: 750;
+  line-height: 1.1;
+}
+
+/* Icon tiles in white stat cards */
+.icon-tile {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.icon-tile.primary {
+  background: var(--grad-primary);
+  box-shadow: var(--shadow-glow-primary);
+}
+.icon-tile.income {
+  background: var(--grad-income);
+  box-shadow: var(--shadow-glow-income);
+}
+.icon-tile.expense {
+  background: var(--grad-expense);
+  box-shadow: var(--shadow-glow-expense);
+}
+
+/* Thin colored top accent on cards: add class + modifier */
+.accent-top {
+  position: relative;
+  overflow: hidden;
+}
+.accent-top::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+}
+.accent-top.income::before {
+  background: var(--grad-income);
+}
+.accent-top.expense::before {
+  background: var(--grad-expense);
+}
+.accent-top.primary::before {
+  background: var(--grad-primary);
+}
+
+/* Gradient text (titles, big numbers) */
+.text-gradient {
+  background: var(--grad-primary);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---------------------------------------------------------------------
+   7. BUTTONS
+   --------------------------------------------------------------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    transform var(--t-fast) var(--ease),
+    box-shadow var(--t-base) var(--ease),
+    background-color var(--t-fast) var(--ease),
+    filter var(--t-fast) var(--ease);
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.btn-sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.btn-lg {
+  height: 48px;
+  padding: 0 20px;
+  font-size: 15px;
+  border-radius: 12px;
+}
+
+.btn-primary {
+  color: #fff;
+  background: var(--grad-primary);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.2) inset,
+    0 4px 12px rgb(79 70 229 / 0.25);
+}
+.btn-primary:hover {
+  box-shadow: var(--shadow-glow-primary);
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.btn-income {
+  color: #fff;
+  background: var(--grad-income);
+}
+.btn-income:hover {
+  box-shadow: var(--shadow-glow-income);
+  transform: translateY(-1px);
+}
+.btn-expense {
+  color: #fff;
+  background: var(--grad-expense);
+}
+.btn-expense:hover {
+  box-shadow: var(--shadow-glow-expense);
+  transform: translateY(-1px);
+}
+
+.btn-secondary {
+  color: rgb(var(--text));
+  background: rgb(var(--surface));
+  border: 1px solid rgb(var(--border-strong));
+}
+.btn-secondary:hover {
+  background: rgb(var(--surface-2));
+  border-color: rgb(var(--primary) / 0.35);
+}
+.btn-ghost {
+  color: rgb(var(--text-muted));
+  background: transparent;
+}
+.btn-ghost:hover {
+  background: rgb(var(--surface-2));
+  color: rgb(var(--text));
+}
+.btn-icon {
+  width: 40px;
+  padding: 0;
+}
+
+/* ---------------------------------------------------------------------
+   8. INPUTS
+   --------------------------------------------------------------------- */
+.input {
+  height: 42px;
+  width: 100%;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: rgb(var(--surface));
+  color: rgb(var(--text));
+  border: 1px solid rgb(var(--border-strong));
+  font-size: 14px;
+  transition:
+    border-color var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease),
+    background-color var(--t-fast) var(--ease);
+}
+.dark .input {
+  background: rgb(var(--surface-2));
+}
+.input::placeholder {
+  color: rgb(var(--text-subtle));
+}
+.input:hover {
+  border-color: rgb(var(--primary) / 0.45);
+}
+.input:focus {
+  outline: none;
+  border-color: rgb(var(--primary));
+  box-shadow: 0 0 0 4px rgb(var(--primary) / 0.16);
+}
+.input.is-error {
+  border-color: rgb(var(--expense));
+  box-shadow: 0 0 0 4px rgb(var(--expense) / 0.12);
+}
+.label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgb(var(--text-muted));
+}
+
+/* ---------------------------------------------------------------------
+   9. SIDEBAR / NAV
+   --------------------------------------------------------------------- */
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: rgb(var(--text-muted));
+  font-size: 14px;
+  font-weight: 500;
+  transition:
+    background-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    transform var(--t-fast) var(--ease);
+}
+.nav-item:hover {
+  background: rgb(var(--surface-2));
+  color: rgb(var(--text));
+  transform: translateX(2px);
+}
+.nav-item.active {
+  color: #fff;
+  background: var(--grad-primary);
+  box-shadow: var(--shadow-glow-primary);
+}
+.nav-item.active svg {
+  color: #fff;
+}
+
+/* ---------------------------------------------------------------------
+   10. TABLES
+   --------------------------------------------------------------------- */
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+}
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: rgb(var(--surface-2));
+  color: rgb(var(--text-subtle));
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgb(var(--border));
+}
+.table tbody td {
+  padding: 14px 16px;
+  border-bottom: 1px solid rgb(var(--border) / 0.7);
+}
+.table tbody tr {
+  transition: background-color var(--t-fast) var(--ease);
+}
+.table tbody tr:hover {
+  background: rgb(var(--primary) / 0.04);
+}
+.dark .table tbody tr:hover {
+  background: rgb(var(--primary) / 0.07);
+}
+.table .row-actions {
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.table tr:hover .row-actions,
+.table tr:focus-within .row-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .table .row-actions {
+    opacity: 1;
+  }
+}
+.table tfoot td {
+  background: rgb(var(--surface-2));
+  font-weight: 600;
+  padding: 14px 16px;
+}
+.row-new {
+  animation: row-flash 1.4s var(--ease);
+}
+@keyframes row-flash {
+  0% {
+    background: rgb(var(--primary) / 0.16);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   11. MONEY, BADGES, CHIPS
+   --------------------------------------------------------------------- */
+.money {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.money.in {
+  color: rgb(var(--income));
+}
+.money.out {
+  color: rgb(var(--expense));
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.in {
+  color: rgb(var(--income));
+  background: rgb(var(--income-soft));
+}
+.badge.out {
+  color: rgb(var(--expense));
+  background: rgb(var(--expense-soft));
+}
+.badge.info {
+  color: rgb(var(--info));
+  background: rgb(var(--info-soft));
+}
+.badge.warning {
+  color: rgb(var(--warning));
+  background: rgb(var(--warning-soft));
+}
+.badge.neutral {
+  color: rgb(var(--text-muted));
+  background: rgb(var(--surface-2));
+}
+
+/* Category chip: set --chip to the category hex color inline:
+   <span class="chip" :style="{ '--chip': cat.color }">  */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--chip, #6366f1) 82%, rgb(var(--text)));
+  background: color-mix(in srgb, var(--chip, #6366f1) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--chip, #6366f1) 22%, transparent);
+}
+.chip::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--chip, #6366f1);
+}
+
+/* ---------------------------------------------------------------------
+   12. OVERLAYS, TOASTS, DROPZONE, SKELETON
+   --------------------------------------------------------------------- */
+.overlay {
+  background: rgb(7 11 22 / 0.45);
+  backdrop-filter: blur(6px);
+}
+.modal {
+  background: rgb(var(--surface));
+  border: 1px solid rgb(var(--border));
+  border-radius: 20px;
+  box-shadow: var(--shadow-pop);
+}
+.toast {
+  background: var(--glass-bg);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgb(var(--border));
+  border-radius: 14px;
+  box-shadow: var(--shadow-pop);
+}
+
+.dropzone {
+  border: 2px dashed rgb(var(--border-strong));
+  border-radius: 20px;
+  background: rgb(var(--surface) / 0.7);
+  transition: all var(--t-base) var(--ease);
+}
+.dropzone:hover {
+  border-color: rgb(var(--primary) / 0.6);
+}
+.dropzone.is-over {
+  border-style: solid;
+  border-color: rgb(var(--primary));
+  background: rgb(var(--primary) / 0.06);
+  box-shadow:
+    0 0 0 6px rgb(var(--primary) / 0.1),
+    var(--shadow-glow-primary);
+  transform: scale(1.01);
+}
+.dropzone.is-over .dz-icon {
+  animation: dz-bounce 0.9s var(--ease) infinite;
+  color: rgb(var(--primary));
+}
+@keyframes dz-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    rgb(var(--surface-2)) 25%,
+    rgb(var(--surface-3)) 37%,
+    rgb(var(--surface-2)) 63%
+  );
+  background-size: 400% 100%;
+  animation: shimmer 1.3s ease infinite;
+}
+@keyframes shimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   13. VUE TRANSITIONS
+   --------------------------------------------------------------------- */
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity var(--t-base) var(--ease);
 }
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
 }
 
-/* Scale-in (Modal & ConfirmDialog panels) */
 .scale-in-enter-active {
   transition:
-    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity var(--t-base) var(--ease),
+    transform var(--t-base) var(--ease-spring);
 }
 .scale-in-leave-active {
   transition:
-    opacity 140ms ease-in,
-    transform 140ms ease-in;
+    opacity var(--t-fast) var(--ease),
+    transform var(--t-fast) var(--ease);
 }
 .scale-in-enter-from,
 .scale-in-leave-to {
   opacity: 0;
-  transform: scale(0.96) translateY(4px);
+  transform: scale(0.95) translateY(6px);
 }
 
-/* Slide-right (mobile drawer) */
 .slide-right-enter-active,
 .slide-right-leave-active {
-  transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform var(--t-slow) var(--ease),
+    opacity var(--t-slow) var(--ease);
 }
 .slide-right-enter-from,
 .slide-right-leave-to {
-  transform: translateX(-100%);
+  transform: translateX(-24px);
+  opacity: 0;
 }
 
-/* Slide-up (Toasts via TransitionGroup) */
 .slide-up-enter-active,
 .slide-up-leave-active {
-  transition: all 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform var(--t-base) var(--ease),
+    opacity var(--t-base) var(--ease);
 }
-.slide-up-enter-from {
-  opacity: 0;
-  transform: translateY(10px) scale(0.98);
-}
+.slide-up-enter-from,
 .slide-up-leave-to {
+  transform: translateY(12px);
   opacity: 0;
-  transform: translateX(16px);
-}
-.slide-up-move {
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Page transition (RouterView) */
 .page-enter-active {
   transition:
-    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 260ms var(--ease),
+    transform 260ms var(--ease);
 }
 .page-leave-active {
-  transition: opacity 100ms ease-in;
+  transition: opacity 120ms var(--ease);
 }
 .page-enter-from {
   opacity: 0;
-  transform: translateY(4px);
+  transform: translateY(8px);
 }
 .page-leave-to {
   opacity: 0;
 }
 
-/* List rows (TransitionGroup for newly added / removed entries & extracts) */
 .list-enter-active,
 .list-leave-active {
-  transition: all 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: all var(--t-base) var(--ease);
 }
-.list-enter-from {
-  opacity: 0;
-  transform: translateY(-6px);
-}
+.list-enter-from,
 .list-leave-to {
   opacity: 0;
-  transform: translateX(12px);
+  transform: translateX(-8px);
+}
+.list-move {
+  transition: transform var(--t-base) var(--ease);
 }
 
+/* Staggered entrance: add class "stagger" on a grid; children fade up */
+.stagger > * {
+  animation: rise 420ms var(--ease) both;
+}
+.stagger > *:nth-child(1) {
+  animation-delay: 0ms;
+}
+.stagger > *:nth-child(2) {
+  animation-delay: 50ms;
+}
+.stagger > *:nth-child(3) {
+  animation-delay: 100ms;
+}
+.stagger > *:nth-child(4) {
+  animation-delay: 150ms;
+}
+.stagger > *:nth-child(5) {
+  animation-delay: 200ms;
+}
+.stagger > *:nth-child(6) {
+  animation-delay: 250ms;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   14. SMOOTH LIGHT <-> DARK SWITCH
+   Preferred: View Transitions circular reveal (see useTheme.ts).
+   Fallback: add class "theme-anim" on <html> for 400ms while switching.
+   --------------------------------------------------------------------- */
+html.theme-anim *,
+html.theme-anim *::before,
+html.theme-anim *::after {
+  transition:
+    background-color 350ms var(--ease),
+    border-color 350ms var(--ease),
+    color 350ms var(--ease),
+    fill 350ms var(--ease),
+    box-shadow 350ms var(--ease) !important;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+/* ---------------------------------------------------------------------
+   15. REDUCED MOTION
+   --------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .aurora::before,
+  .aurora::after {
+    animation: none;
   }
 }

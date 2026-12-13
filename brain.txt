@@ -49,7 +49,7 @@ Backend:
 Frontend:
 - Vue 3 (<script setup>, Composition API) + TypeScript
 - Vue Router, Pinia (stores), Axios (withCredentials: true)
-- UI: Tailwind CSS (darkMode: 'class', semantic RGB tokens in theme.css) + @fontsource-variable/inter + lucide-vue-next + headless components written in-house
+- UI: Tailwind CSS (darkMode: 'class', Aurora design system in theme.css) + @fontsource-variable/inter + lucide-vue-next + headless components written in-house
 - Charts: Chart.js + vue-chartjs
 - Dates: dayjs
 - Drag & drop: native HTML5 drag events (no library)
@@ -494,3 +494,7 @@ Decisions log:
               description, Group scope ('extract' | 'entry' | 'both'), and
               optional groupId on entries so groups can hold sorties, entries,
               or both (reste = amount + entriesAmount - spentAmount).
+- 2026-12-13: Adopted "Aurora" v2 design system (theme.txt + theme.css):
+              @fontsource-variable/inter, lucide-vue-next, class-based dark
+              mode with View Transitions circular reveal (composables/useTheme.ts)
+              and no-flash inline script in index.html.

@@ -8,6 +8,7 @@ import {
 } from '@nestjs/swagger';
 import { AUTH_COOKIE_NAME } from '../common/cookie.util';
 import { AuthenticatedUser, CurrentUser } from '../common/decorators/current-user.decorator';
+import { Roles } from '../common/decorators/roles.decorator';
 import { CreateEntryDto, QueryEntriesDto, UpdateEntryDto } from './dto/entry.dto';
 import { EntriesService } from './entries.service';
 
@@ -33,6 +34,7 @@ export class EntriesController {
   }
 
   @Patch(':id')
+  @Roles('admin')
   @ApiOperation({ summary: 'Update an existing entry' })
   @ApiOkResponse({ description: 'Updated entry' })
   async update(@Param('id') id: string, @Body() dto: UpdateEntryDto) {
@@ -41,6 +43,7 @@ export class EntriesController {
   }
 
   @Delete(':id')
+  @Roles('admin')
   @ApiOperation({ summary: 'Soft-delete an entry (Rule R5)' })
   @ApiOkResponse({ description: 'Soft-deleted entry' })
   remove(@Param('id') id: string) {

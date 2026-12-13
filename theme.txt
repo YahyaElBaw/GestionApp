@@ -1,116 +1,47 @@
 =====================================================================
-THEME.TXT — DESIGN SYSTEM: "GESTION" (Vue 3 + Tailwind)
+THEME.TXT — DESIGN SYSTEM v2 "AURORA" for GESTION (Vue 3 + Tailwind)
 =====================================================================
-Goal: modern, calm, smooth, and EASY TO READ. Money must be readable
-at a glance: big clear numbers, strong contrast, never color alone.
-Read this file before writing any UI. Every screen follows it.
-If a design need is not covered here, ask before inventing a style.
+Goal: a colorful, modern, smooth app in BOTH light and dark mode.
+Not a "native/plain" admin panel: soft aurora glow behind the app,
+gradient accents, colored stat cards, glass topbar, smooth motion.
+Still easy to read: strong contrast, big clear numbers.
+
+SOURCE OF TRUTH
+- frontend/src/assets/theme.css  -> every token, gradient, component
+  class and animation. Copy it as-is. Do not redefine colors elsewhere.
+- This file -> how and where to use them.
+If a design need is not covered, ask before inventing a style.
 
 ---------------------------------------------------------------------
-0. ADD TO BRAIN.TXT (stack section, frontend)
+0. ADD TO BRAIN.TXT (frontend stack)
 ---------------------------------------------------------------------
-- Font: @fontsource-variable/inter (self-hosted, no Google call)
-- Icons: lucide-vue-next (one icon set only, stroke 1.75, size 18/20)
-- Dark mode: Tailwind darkMode: 'class', toggle stored in localStorage
-  (wrapped in try/catch), default = system preference
-
----------------------------------------------------------------------
-1. DESIGN PRINCIPLES
----------------------------------------------------------------------
-P1 Clarity first: one main action per screen, numbers are the heroes.
-P2 Calm surfaces: light grey background, white cards, soft borders,
-   very light shadows. No gradients on large areas, no heavy borders.
-P3 Money is always: right-aligned, tabular figures, sign + icon +
-   color (green in / red out). Color is never the only signal.
-P4 Generous spacing: breathing room > density. Tables use 48px rows.
-P5 Smooth, not flashy: short transitions (150-250 ms), no bouncing.
-P6 Accessible: WCAG AA contrast (4.5:1 text), visible focus ring,
-   min text 14px, click targets min 40x40px, full keyboard use.
-P7 Consistent: same component = same look everywhere. Use the shared
-   components in src/components, never restyle inline.
+- Font: @fontsource-variable/inter   (import in main.ts)
+- Icons: lucide-vue-next (stroke 1.75, size 18 inline / 20 nav)
+- Theme: dark mode by class on <html>, default = system preference,
+  saved in localStorage (try/catch), switch animated (section 8)
 
 ---------------------------------------------------------------------
-2. COLOR TOKENS (CSS variables, RGB channels for Tailwind alpha)
+1. LOOK & FEEL
 ---------------------------------------------------------------------
-File: frontend/src/assets/theme.css
-
-:root {
-  /* surfaces */
-  --bg:            248 250 252;   /* #F8FAFC page background  */
-  --surface:       255 255 255;   /* #FFFFFF cards, modals    */
-  --surface-2:     241 245 249;   /* #F1F5F9 table head, hover*/
-  --border:        226 232 240;   /* #E2E8F0                  */
-  --border-strong: 203 213 225;   /* #CBD5E1 inputs           */
-
-  /* text */
-  --text:          15 23 42;      /* #0F172A main text        */
-  --text-muted:    71 85 105;     /* #475569 secondary text   */
-  --text-subtle:   100 116 139;   /* #64748B hints, labels    */
-
-  /* brand */
-  --primary:       79 70 229;     /* #4F46E5 indigo           */
-  --primary-hover: 67 56 202;     /* #4338CA                  */
-  --primary-soft:  238 242 255;   /* #EEF2FF                  */
-
-  /* money */
-  --income:        5 150 105;     /* #059669 entries (in)     */
-  --income-soft:   236 253 245;   /* #ECFDF5                  */
-  --expense:       225 29 72;     /* #E11D48 extracts (out)   */
-  --expense-soft:  255 241 242;   /* #FFF1F2                  */
-
-  /* status */
-  --warning:       217 119 6;     /* #D97706                  */
-  --warning-soft:  255 251 235;   /* #FFFBEB                  */
-  --info:          2 132 199;     /* #0284C7                  */
-  --info-soft:     240 249 255;   /* #F0F9FF                  */
-
-  --ring:          99 102 241;    /* #6366F1 focus ring       */
-}
-
-.dark {
-  --bg:            11 17 32;      /* #0B1120 */
-  --surface:       17 24 39;      /* #111827 */
-  --surface-2:     30 41 59;      /* #1E293B */
-  --border:        30 41 59;      /* #1E293B */
-  --border-strong: 51 65 85;      /* #334155 */
-  --text:          241 245 249;   /* #F1F5F9 */
-  --text-muted:    203 213 225;   /* #CBD5E1 */
-  --text-subtle:   148 163 184;   /* #94A3B8 */
-  --primary:       129 140 248;   /* #818CF8 */
-  --primary-hover: 165 180 252;   /* #A5B4FC */
-  --primary-soft:  30 27 75;      /* #1E1B4B */
-  --income:        52 211 153;    /* #34D399 */
-  --income-soft:   6 46 35;       /* #062E23 */
-  --expense:       251 113 133;   /* #FB7185 */
-  --expense-soft:  60 10 24;      /* #3C0A18 */
-  --warning:       251 191 36;    /* #FBBF24 */
-  --warning-soft:  51 34 5;       /* #332205 */
-  --info:          56 189 248;    /* #38BDF8 */
-  --info-soft:     8 40 60;       /* #08283C */
-  --ring:          129 140 248;
-}
-
-Usage rules:
-- Page background = bg. Cards/modals = surface. Never pure black text
-  on pure white for big areas: use --text on --bg/--surface.
-- Primary only for: main buttons, active nav item, links, focus,
-  selected states. Max ONE primary button per view area.
-- Income/expense colors only for money and money badges.
-- Text on soft backgrounds uses the strong color of the same family
-  (e.g. income text on income-soft).
-
-Chart palette (categories without a custom color, in this order):
-  #6366F1 indigo, #14B8A6 teal, #F59E0B amber, #F43F5E rose,
-  #0EA5E9 sky, #8B5CF6 violet, #84CC16 lime, #64748B slate
-Category colors picked by the user (DB) always override this list.
-Color picker offers only these 8 + 4 more (#EC4899, #10B981,
-#F97316, #A855F7) so charts stay harmonious.
+Light mode : airy off-white background (#F5F7FB) with soft indigo /
+             violet / teal glows in the corners, white rounded cards
+             with a faint indigo-tinted shadow.
+Dark mode  : deep navy (#070B16) with stronger glowing aurora,
+             semi-transparent navy cards (blur), thin light borders,
+             colored glows under gradient elements.
+Brand      : gradient indigo #4F46E5 -> violet #7C3AED.
+Money      : IN  = emerald -> teal gradient   (#059669 -> #0D9488)
+             OUT = rose -> orange gradient    (#E11D48 -> #EA580C)
+             BALANCE = indigo -> violet -> sky (#4F46E5 -> #7C3AED -> #0284C7)
+Shapes     : radius 10 buttons/inputs, 16 cards, 20 hero cards/modals,
+             full for badges/chips.
+Rule of thumb: colors live in ACCENTS (icons tiles, buttons, active
+nav, chips, charts, the hero card). Large reading areas (tables,
+forms) stay neutral so data is easy to read.
 
 ---------------------------------------------------------------------
-3. TAILWIND CONFIG
+2. TAILWIND CONFIG (maps theme.css tokens)
 ---------------------------------------------------------------------
-File: frontend/tailwind.config.ts
-
 const c = (v: string) => `rgb(var(--${v}) / <alpha-value>)`;
 export default {
   darkMode: 'class',
@@ -119,292 +50,277 @@ export default {
     extend: {
       colors: {
         bg: c('bg'), surface: c('surface'), 'surface-2': c('surface-2'),
-        border: c('border'), 'border-strong': c('border-strong'),
+        'surface-3': c('surface-3'), border: c('border'),
+        'border-strong': c('border-strong'),
         text: c('text'), muted: c('text-muted'), subtle: c('text-subtle'),
-        primary: { DEFAULT: c('primary'), hover: c('primary-hover'),
-                   soft: c('primary-soft') },
-        income:  { DEFAULT: c('income'),  soft: c('income-soft') },
-        expense: { DEFAULT: c('expense'), soft: c('expense-soft') },
+        primary: { DEFAULT: c('primary'), 2: c('primary-2'), soft: c('primary-soft') },
+        income:  { DEFAULT: c('income'),  2: c('income-2'),  soft: c('income-soft') },
+        expense: { DEFAULT: c('expense'), 2: c('expense-2'), soft: c('expense-soft') },
         warning: { DEFAULT: c('warning'), soft: c('warning-soft') },
         info:    { DEFAULT: c('info'),    soft: c('info-soft') },
-        ring:    c('ring'),
+      },
+      backgroundImage: {
+        'grad-primary': 'var(--grad-primary)', 'grad-income': 'var(--grad-income)',
+        'grad-expense': 'var(--grad-expense)', 'grad-balance': 'var(--grad-balance)',
+      },
+      boxShadow: {
+        card: 'var(--shadow-card)', hover: 'var(--shadow-hover)', pop: 'var(--shadow-pop)',
+        'glow-primary': 'var(--shadow-glow-primary)',
+        'glow-income': 'var(--shadow-glow-income)',
+        'glow-expense': 'var(--shadow-glow-expense)',
       },
       fontFamily: { sans: ['"Inter Variable"', 'system-ui', 'sans-serif'] },
-      borderRadius: { sm: '6px', DEFAULT: '8px', md: '10px',
-                      lg: '12px', xl: '16px', '2xl': '20px' },
-      boxShadow: {
-        xs:   '0 1px 2px rgb(15 23 42 / 0.04)',
-        card: '0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.06)',
-        pop:  '0 8px 24px rgb(15 23 42 / 0.10), 0 2px 6px rgb(15 23 42 / 0.06)',
-        modal:'0 24px 48px rgb(15 23 42 / 0.18)',
-      },
       transitionTimingFunction: { smooth: 'cubic-bezier(0.2, 0, 0, 1)' },
-      transitionDuration: { fast: '150ms', base: '200ms', slow: '250ms' },
     },
   },
 };
-(In dark mode shadows are almost invisible: rely on borders instead.)
 
 ---------------------------------------------------------------------
-4. TYPOGRAPHY
+3. TYPOGRAPHY
 ---------------------------------------------------------------------
-Font: Inter Variable. Body has font-feature-settings: 'cv11', 'ss01'.
-ALL numbers/amounts: class "tabular-nums" (figures align in columns).
-
-Scale (size / line-height / weight / use):
-  display  36 / 40 / 700   dashboard balance only
-  h1       24 / 32 / 650   page title (one per page)
-  h2       18 / 28 / 600   card / section titles
-  h3       15 / 22 / 600   sub-sections, modal titles
-  body     15 / 24 / 400   default text
-  small    14 / 20 / 400   table cells, inputs, buttons
-  label    13 / 18 / 500   form labels, table headers (no uppercase
-                           except table headers: uppercase, tracking
-                           0.04em, color subtle, size 12)
-  caption  12 / 16 / 500   hints, badges, timestamps
-
-Rules: max 2 weights per card. Text color = text; secondary = muted;
-hints = subtle. Line length for paragraphs max 70 characters.
-Language FR: always keep accents (é, è, à), "Entrées", "Dépenses".
+Inter Variable. All amounts/dates use class "num" (tabular figures).
+  hero value  36 / 750   balance card only
+  h1          26 / 700   page title, letter-spacing -0.02em
+  h2          18 / 650   card titles
+  h3          15 / 600   modal titles, sub-sections
+  body        15 / 400
+  small       14 / 400   tables, inputs, buttons
+  label       13 / 600   form labels (color muted)
+  th          12 / 600   uppercase, tracking 0.04em (color subtle)
+  caption     12 / 500   hints, timestamps
+Page title may use class "text-gradient" for the main word only
+(e.g. "Tableau de <span class=text-gradient>bord</span>").
 
 ---------------------------------------------------------------------
-5. MONEY DISPLAY (the most important rule)
+4. MONEY (never color alone)
 ---------------------------------------------------------------------
-Component: <MoneyText :value="millimes" :kind="'entry'|'extract'|
-           'balance'|'neutral'" size="sm|md|lg|xl" />
-Format: French: space for thousands, comma for decimals, 3 decimals,
-        currency after: "1 250,500 TND" (use Intl.NumberFormat('fr-TN')
-        then force 3 decimals). Non-breaking space between number and
-        currency so it never wraps.
-- entry   : "+ 1 250,500 TND", color income, icon ArrowDownLeft
-- extract : "− 350,000 TND" (real minus sign U+2212), color expense,
-            icon ArrowUpRight
-- balance : positive = text color; negative = expense color + minus
-- neutral : text color, no sign (totals inside a single-type table)
-Always right-aligned in tables, tabular-nums, weight 500 (600 in
-totals). Dashboard big numbers: size display, weight 700.
-Badges "Entrée" / "Dépense": soft background + strong text + icon.
+<MoneyText :value :kind="entry|extract|balance|neutral" :size />
+- Format "1 250,500 TND" (fr, 3 decimals, non-breaking space before TND)
+- entry   : "+ 1 250,500" class "money in"  + ArrowDownLeft icon
+- extract : "− 350,000"   class "money out" + ArrowUpRight icon (U+2212)
+- balance : neutral color if >= 0, "money out" + minus if < 0
+- Right-aligned in tables, class "num".
+Dashboard numbers count up from 0 in 600 ms (easeOutCubic) on first
+load only, skipped with reduced motion.
 
 ---------------------------------------------------------------------
-6. SPACING, LAYOUT, GRID
+5. APP SHELL
 ---------------------------------------------------------------------
-Base unit 4px. Use Tailwind steps: 1,2,3,4,5,6,8,10,12.
-- Page padding: 24px (mobile 16px), desktop large 32px
-- Gap between cards: 24px (mobile 16px)
-- Card padding: 20px (compact 16px)
-- Form field vertical gap: 16px; label -> input gap: 6px
-- Content max width: 1280px, centered
+<div class="aurora" aria-hidden="true"></div> first in App.vue.
 
-App shell:
-  SIDEBAR   width 248px (collapsed 72px, icons only + tooltips),
-            surface color, right border, logo top (h 64px),
-            nav items h 40px, radius 8px, icon 20px + label 14/500.
-            Active item: primary-soft bg + primary text + 3px left
-            indicator. Hover: surface-2. Bottom: settings + user.
-            Collapse state saved in localStorage.
-  TOPBAR    height 64px, sticky, bg/80 + backdrop-blur-md + bottom
-            border. Left: page title (h1 size 20 in topbar) +
-            breadcrumb caption. Right: global period picker, dark mode
-            toggle (Sun/Moon), user menu (avatar initials).
-  CONTENT   bg color, padding as above.
-Breakpoints: sm 640, md 768, lg 1024, xl 1280.
-  < lg : sidebar becomes a slide-in drawer (hamburger in topbar)
-  < md : tables switch to stacked cards (date + description on the
-         left, amount big on the right, category/group as chips)
-
----------------------------------------------------------------------
-7. COMPONENTS
----------------------------------------------------------------------
-7.1 BUTTONS (h 40px, px 16, radius 8, text 14/500, icon 18 gap 8)
-  primary   bg primary, text white, hover primary-hover, shadow-xs
-  secondary bg surface, border border-strong, text text, hover surface-2
-  ghost     transparent, text muted, hover surface-2
-  danger    bg expense, text white (only in confirm dialogs)
-  sizes     sm h 32 px 12 text 13 / md h 40 / lg h 48 px 20 text 15
-  states    disabled: opacity 50%, no hover. loading: spinner replaces
-            icon, label stays, button keeps its width.
-  Press effect: active:scale-[0.98], transition 150ms smooth.
-
-7.2 INPUTS / SELECTS / DATE / MONEY INPUT
-  h 40px, radius 8, border border-strong, bg surface, px 12, text 14.
-  Placeholder: subtle. Focus: border primary + ring 3px ring/25.
-  Error: border expense + message under field (13px, expense, icon
-  AlertCircle). Help text under field: 13px subtle.
-  MoneyInput: right-aligned, tabular-nums, suffix "TND" in subtle,
-  accepts "1250,5" or "1250.5", formats on blur.
-  Date range picker: presets as chips (Ce mois, Mois dernier,
-  Ce trimestre, Cette année, Personnalisé).
-
-7.3 CARDS
-  bg surface, border border, radius 12, shadow card, padding 20.
-  Header: h2 title left, actions right (ghost buttons), 16px gap below.
-  StatCard (dashboard): label (13 muted) + icon in a 36px rounded
-  soft-colored square, value (28/700 tabular), trend line
-  (caption: "+12 % vs mois dernier" in income/expense + arrow).
-
-7.4 TABLES (DataTable)
-  Container = card with no padding, overflow hidden, radius 12.
-  Header row: surface-2 bg, h 44, uppercase 12/600 subtle, sticky top.
-  Body rows: h 48, border-bottom border, hover surface-2 (150ms).
-  Zebra: NO (hover is enough). Selected row: primary-soft.
-  Columns: Date (dd/mm/yyyy, muted) | Description (text, truncate with
-  tooltip) | Catégorie (chip with category color dot) | Groupe (chip
-  neutral) | Montant (right, MoneyText) | actions (icons shown on row
-  hover, always visible on touch).
-  Footer: totals row (surface-2, weight 600) "Total filtré : X" +
-  pagination right (Précédent / 1 2 3 / Suivant, 32px buttons).
-  Imported rows: small badge "importé" (info-soft / info) next to date.
-
-7.5 CHIPS / BADGES
-  h 24, px 8, radius full, text 12/500. Category chip: 8px color dot
-  + name, bg surface-2. Status badges use soft bg + strong text.
-  "archivé": surface-2 bg, subtle text, Archive icon 12px.
-
-7.6 MODALS & DRAWERS
-  Overlay: rgb(15 23 42 / 0.45) + backdrop-blur-sm.
-  Modal: surface, radius 16, shadow modal, width 520 (lg 720),
-  padding 24, title h3, close X top-right (ghost icon button).
-  Footer: right-aligned buttons, secondary then primary, gap 12.
-  Focus trapped inside, Esc closes, first field auto-focused.
-  Mobile (< md): modal becomes a bottom sheet, radius 16 top only.
-
-7.7 TOASTS
-  Top-right (mobile: top center), width 360, surface, border, shadow
-  pop, radius 12, left 4px color bar (income = success, expense =
-  error, warning, info), icon + title 14/600 + text 13 muted.
-  Auto-hide 4s (errors 6s), pause on hover, max 3 stacked.
-
-7.8 CONFIRM DIALOG
-  Icon in a 40px soft circle (expense-soft for delete), title, one
-  sentence explaining the consequence, buttons "Annuler" / "Supprimer".
-
-7.9 EMPTY STATES
-  Centered in the card: 48px icon in primary-soft circle, title 15/600,
-  one sentence 14 muted, one primary button ("Ajouter une entrée").
-  Filtered empty: "Aucun résultat pour ces filtres" + "Réinitialiser".
-
-7.10 LOADING
-  Skeletons (not spinners) for tables, cards and charts: surface-2
-  blocks with radius 6 and a soft shimmer (1.2s). Spinner only inside
-  buttons. Show skeleton only if loading > 200ms (avoid flicker).
-
-7.11 DROPZONE (import page)
-  Height 220, border 2px dashed border-strong, radius 16, bg surface,
-  centered: UploadCloud icon 40 (subtle), title "Glissez votre fichier
-  JSON ici", sub "ou cliquez pour choisir · .json · 5 Mo max",
-  link "Télécharger un exemple".
-  Drag over: border primary (solid), bg primary-soft, icon primary,
-  scale 1.01, transition 150ms. Error file: border expense + message.
-  After drop: file row (FileJson icon, name, size, remove X) and a
-  stepper on top: 1 Fichier · 2 Correspondance · 3 Aperçu · 4 Import
-  (done = income check, current = primary, next = subtle).
-  Preview rows: OK = normal, error = expense-soft bg + AlertCircle
-  with tooltip, duplicate = surface-2 + text subtle + "doublon" badge.
-
-7.12 CHARTS (vue-chartjs)
-  Font Inter 12, color subtle, grid lines border color, no vertical
-  grid, no chart borders. Tooltip: surface bg, border, radius 8,
-  padding 10, amounts formatted with MoneyText rules.
-  Bar chart entries vs dépenses: income and expense colors, bar
-  radius 6, bar thickness max 24, gap between groups.
-  Doughnut by category: cutout 70%, center label = total dépenses,
-  legend on the right (stack below on mobile) with color dot + name +
-  amount + %. Animation 400ms easeOutQuart, disabled if reduced motion.
-  Heights: 280 (dashboard), 320 (reports).
+SIDEBAR (w 260, collapsed 76)
+  class "glass", right border, rounded-none on desktop.
+  Logo: 36px tile with bg-grad-primary + white icon (Wallet) + app
+  name "Gestion" 17/700.
+  Section labels (caption, subtle, uppercase): "Suivi", "Données",
+  "Outils".
+  Items: class "nav-item"; active item = "nav-item active" (gradient
+  pill with glow, white text). Each nav icon has its own color when
+  NOT active: Dashboard primary, Entrées income, Dépenses expense,
+  Catégories violet (#8B5CF6), Groupes sky (#0EA5E9), Import teal
+  (#14B8A6), Rapports amber (#F59E0B), Paramètres subtle.
+  Bottom: small card "Solde" with the current balance (money text)
+  + user row (avatar circle bg-grad-primary with initials).
+TOPBAR (h 68, sticky): class "glass", bottom border.
+  Left: h1 + breadcrumb caption. Right: period picker chip, theme
+  toggle (icon button Sun/Moon with rotate 180° + fade swap),
+  avatar menu.
+CONTENT: padding 28 (mobile 16), max-width 1320, gap 24.
+< lg: sidebar = drawer (slide-right transition + overlay).
+< md: tables become cards; bottom sheet modals.
 
 ---------------------------------------------------------------------
-8. MOTION (smooth but discreet)
+6. COMPONENTS (classes from theme.css)
 ---------------------------------------------------------------------
-Easing: cubic-bezier(0.2, 0, 0, 1) for everything ("smooth").
-Durations: hover/press 150ms · dropdowns/toasts 200ms ·
-           modals/drawers/sidebar collapse 250ms. Nothing above 300ms
-           except the dashboard number count-up (500ms).
-Vue <Transition> names (define once in theme.css):
-  fade        opacity 0 -> 1
-  scale-in    opacity + scale 0.96 -> 1   (modals, dropdowns)
-  slide-right translateX(-16px) -> 0       (drawer, sidebar mobile)
-  slide-up    translateY(8px) -> 0         (toasts, bottom sheet)
-  page        opacity + translateY(4px), 200ms, mode="out-in"
-List changes: <TransitionGroup name="list"> 200ms for added/removed
-rows (new row flashes primary-soft for 1s after creation).
-Only animate opacity and transform (no width/height/top animations).
-@media (prefers-reduced-motion: reduce): all durations 0.01ms,
-no count-up, no shimmer.
+Cards        .card (+ .card-hover if clickable, + .accent-top.income/
+             .expense/.primary for a 3px gradient top line)
+             Highlighted card: .card .card-gradient-border
+Hero card    .stat-hero (balance): gradient, white text, decorative
+             circles, inside: label, value, and a row of 2 mini pills
+             "Entrées +X" / "Dépenses −Y" (bg white/15, radius full).
+Stat cards   .card .card-hover with .icon-tile.income/.expense/.primary
+             top-left, label muted, value 26/700 num, trend caption
+             with arrow ("+12 % vs mois dernier"), and a 40px-high
+             sparkline (line in the same color, area gradient fill).
+Buttons      .btn + .btn-primary | .btn-secondary | .btn-ghost |
+             .btn-income ("Ajouter une entrée") | .btn-expense
+             ("Ajouter une dépense") ; sizes .btn-sm .btn-lg ;
+             icon only .btn-icon (+ aria-label + tooltip).
+             Only ONE gradient button per area.
+Inputs       .label + .input (+ .is-error). Focus = colored halo.
+             MoneyInput right-aligned "num" with "TND" suffix.
+             Date presets as chips: Ce mois · Mois dernier ·
+             Trimestre · Année · Personnalisé (active = bg-grad-primary
+             white text).
+Segmented    (report type, Entrées/Dépenses switch): container
+             surface-2 radius 12 padding 4, active pill = surface +
+             shadow-card, sliding indicator animated 220 ms.
+Tables       .table inside a .card (overflow hidden). Row hover tint,
+             .row-actions appear on hover, .row-new flash after create,
+             tfoot = totals. Category column uses .chip with
+             style="--chip: <category color>". Type column uses
+             .badge.in / .badge.out with icon. Imported rows:
+             .badge.info "importé".
+Modals       .overlay + .modal (scale-in). Header with a 40px
+             .icon-tile matching the action (income for new entry,
+             expense for new dépense, primary otherwise).
+Toasts       .toast top-right, slide-up, left icon in colored tile,
+             auto-hide 4 s (errors 6 s), progress bar at the bottom
+             in the toast color.
+Empty states Illustration = 64px .icon-tile (primary) with soft glow,
+             title, one sentence, one gradient button.
+Loading      .skeleton blocks shaped like the final content.
+Dropzone     .dropzone (+ .is-over on dragover); icon class "dz-icon"
+             bounces while dragging; after drop, file row card + a
+             4-step stepper (done = income check, current = gradient
+             circle, next = surface-2).
 
 ---------------------------------------------------------------------
-9. ICONS (lucide-vue-next)
+7. CHARTS (vue-chartjs, colorful)
 ---------------------------------------------------------------------
-Navigation: LayoutDashboard (Tableau de bord), ArrowDownLeft
-(Entrées), ArrowUpRight (Dépenses), Tags (Catégories), Layers
-(Groupes), Upload (Import), FileText (Rapports), Settings
-(Paramètres). Actions: Plus, Pencil, Trash2, Archive, Download,
-Printer, Filter, Search, X, Check, ChevronDown, MoreHorizontal.
-Size 18 inline / 20 nav / 40 empty states. Stroke 1.75.
-Icon-only buttons always have aria-label + tooltip.
+- Bars "Entrées vs Dépenses": canvas linear gradients, top -> bottom:
+    entries : #10B981 -> #14B8A6 (alpha 0.85 -> 0.35)
+    dépenses: #F43F5E -> #F97316 (alpha 0.85 -> 0.35)
+  borderRadius 8, maxBarThickness 22, categoryPercentage 0.6.
+- Balance line (dashboard, optional): line #6366F1 width 2.5,
+  tension 0.4, area fill gradient rgba(99,102,241,0.28) -> 0, points
+  hidden until hover (radius 5, white border 2).
+- Doughnut by category: cutout 72%, borderWidth 0, spacing 3,
+  borderRadius 6, category colors; center text = total dépenses
+  (num, 20/700) + caption "Dépenses". Legend = custom HTML list with
+  .chip + amount + %.
+- Palette for categories without color: #6366F1 #14B8A6 #F59E0B
+  #F43F5E #0EA5E9 #8B5CF6 #84CC16 #EC4899
+- Grid: horizontal only, color rgb(var(--border)), no axis borders,
+  ticks 12px subtle. Tooltip: bg surface, border, radius 10, padding
+  12, title 12 subtle, body 14/600 num, colored box 8px round.
+- Read colors from CSS variables at render and re-render on theme
+  change (watch the theme ref).
+
+Gradient helper (charts/gradients.ts):
+  export function vGrad(ctx, area, from, to) {
+    const g = ctx.createLinearGradient(0, area.bottom, 0, area.top);
+    g.addColorStop(0, to); g.addColorStop(1, from); return g;
+  }
+  // dataset.backgroundColor = (c) => {
+  //   const { ctx, chartArea } = c.chart; if (!chartArea) return;
+  //   return vGrad(ctx, chartArea, 'rgba(16,185,129,.85)', 'rgba(20,184,166,.35)');
+  // }
 
 ---------------------------------------------------------------------
-10. ACCESSIBILITY CHECKLIST (every screen)
+8. SMOOTH LIGHT / DARK SWITCH (composables/useTheme.ts)
 ---------------------------------------------------------------------
-[ ] Text contrast >= 4.5:1 (light and dark)
-[ ] Focus visible: ring-2 ring-ring ring-offset-2 ring-offset-bg
-    (focus-visible only, never outline: none without replacement)
-[ ] Every input has a <label>; errors linked with aria-describedby
-[ ] Money never shown with color only (sign + icon + text)
-[ ] Tab order logical; modals trap focus; Esc closes overlays
-[ ] Tables use <th scope="col">; sortable headers are buttons
-[ ] Touch targets >= 40px; no hover-only actions on touch
-[ ] Page title updates on route change (document.title)
-[ ] Works at 200% browser zoom without horizontal scroll
+import { ref } from 'vue';
+const KEY = 'gestion-theme';
+const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+const save = (v: string) => { try { localStorage.setItem(KEY, v); } catch {} };
+const systemDark = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
+export const isDark = ref(read() ? read() === 'dark' : systemDark());
+const apply = (d: boolean) => document.documentElement.classList.toggle('dark', d);
+apply(isDark.value);
+
+export async function toggleTheme(e?: MouseEvent) {
+  const next = !isDark.value;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const doc: any = document;
+  if (!doc.startViewTransition || reduce) {          // fallback: color fade
+    document.documentElement.classList.add('theme-anim');
+    apply(next); isDark.value = next; save(next ? 'dark' : 'light');
+    setTimeout(() => document.documentElement.classList.remove('theme-anim'), 400);
+    return;
+  }
+  const x = e?.clientX ?? innerWidth - 40, y = e?.clientY ?? 34;
+  const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  await doc.startViewTransition(() => { apply(next); isDark.value = next; save(next ? 'dark' : 'light'); }).ready;
+  document.documentElement.animate(
+    { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+    { duration: 550, easing: 'cubic-bezier(0.2, 0, 0, 1)', pseudoElement: '::view-transition-new(root)' },
+  );
+}
+Result: the new theme spreads as a circle from the toggle button.
+Also add in index.html <head> a tiny inline script that applies the
+"dark" class before Vue mounts (no white flash on reload).
 
 ---------------------------------------------------------------------
-11. PAGE LAYOUTS
+9. MOTION RULES
 ---------------------------------------------------------------------
-DASHBOARD
-  Row 1: 4 StatCards — Solde actuel (balance, display size, primary
-         icon) · Entrées du mois · Dépenses du mois · Net du mois
-  Row 2: Bar chart 12 months (2/3 width) + Doughnut by category (1/3)
-  Row 3: "Dernières opérations" table (8 rows, mixed entries and
-         dépenses with badges) + link "Tout voir"
+Easing: --ease cubic-bezier(0.2,0,0,1); pop-ins use --ease-spring.
+Durations: hover/press 150 ms · menus/toasts 220 ms · modals/drawer
+320 ms · theme switch 550 ms · count-up 600 ms. Nothing longer.
+Transitions (names in theme.css): fade, scale-in, slide-right,
+slide-up, page (router-view, mode="out-in"), list (TransitionGroup).
+Page entrance: grids of cards use class "stagger" (50 ms per card).
+Hover: cards lift 2 px + colored shadow; gradient buttons lift 1 px
++ glow; nav items slide 2 px right.
+Only animate opacity / transform / colors. Respect reduced motion
+(already handled in theme.css).
+
+---------------------------------------------------------------------
+10. PAGES
+---------------------------------------------------------------------
+DASHBOARD (class "stagger" on the grid)
+  Row 1: .stat-hero "Solde actuel" (2 cols wide) + 2 stat cards
+         "Entrées du mois" (income tile + sparkline) and "Dépenses du
+         mois" (expense tile + sparkline).
+  Row 2: Bar chart 12 months (2/3) + Doughnut categories (1/3).
+  Row 3: "Dernières opérations" table + "Top catégories" card
+         (list with .chip, amount, and a thin progress bar in the
+         category color showing % of dépenses).
 ENTRÉES / DÉPENSES
-  Header: title + count caption, right: "Ajouter" primary button.
-  Filter bar (card, padding 12): period picker, search, category,
-  group, "Réinitialiser" ghost. Active filters shown as removable
-  chips. Then DataTable with totals footer.
+  Header: h1 with a 40px colored icon tile (income / expense) +
+  count caption; right: .btn-income or .btn-expense "Ajouter".
+  Small summary strip (3 mini cards): Total période · Moyenne ·
+  Nombre d'opérations, with .accent-top in the page color.
+  Filter bar: .card padding 12, inputs inline, active filters as
+  removable chips. Then table card with totals.
 RAPPORTS
-  Left (1/3): form card (type segmented control Période / Catégorie /
-  Groupe, dates, selects, "Aperçu" secondary, "Télécharger PDF"
-  primary with Download icon). Right (2/3): live preview card that
-  looks like the PDF (summary boxes + tables).
+  Left form card (.card-gradient-border), segmented type control,
+  "Aperçu" secondary + "Télécharger PDF" primary. Right preview card
+  styled like the PDF.
 IMPORT
-  Stepper + Dropzone + preview as in 7.11. Sticky bottom action bar
-  on the preview step: counters left, "Annuler" / "Importer X lignes"
-  right.
+  Big .dropzone with gradient icon tile, stepper above, sticky glass
+  action bar at the bottom on the preview step.
 PARAMÈTRES
-  Sections as cards: Entreprise (name, address, phone, logo upload
-  with preview), Affichage (currency, dark mode), Compte (password).
+  Cards per section; theme choice as 3 visual tiles (Clair / Sombre /
+  Système) showing a mini preview, active tile with gradient border.
+LOGIN
+  Full-screen aurora background, centered .glass card (radius 24,
+  width 420), logo tile, title with text-gradient, large inputs,
+  full-width .btn-primary .btn-lg.
 
 ---------------------------------------------------------------------
-12. PDF STYLE (pdfmake — match the app)
+11. ACCESSIBILITY (must still pass)
 ---------------------------------------------------------------------
-- Header: logo left (max h 40), company name 14 bold, report title
-  18 bold in primary #4F46E5, filters line 9 grey #64748B.
-- Thin primary line (1pt) under the header.
-- Summary boxes: 4 boxes, light grey fill #F1F5F9, label 8 grey,
-  value 13 bold; closing balance box with primary-soft #EEF2FF fill.
-- Tables: header fill #F1F5F9, text 8 bold uppercase #475569, rows
-  9pt, horizontal lines only #E2E8F0, amounts right-aligned, entries
-  #059669 with "+", dépenses #E11D48 with "−", totals row bold.
-- Footer: "Page X / Y" right, company name left, 8pt grey.
-- Margins 40pt, A4 portrait, font Roboto.
+[ ] Text contrast >= 4.5:1 in light and dark (white on gradients OK:
+    gradients use 600-level colors in both modes)
+[ ] Focus-visible outline on every interactive element
+[ ] Money = sign + icon + color, never color alone
+[ ] Labels on all inputs, aria-label on icon buttons
+[ ] Glass areas keep text on an opaque-enough background (>= 70%)
+[ ] Works at 200% zoom; touch targets >= 40 px
+[ ] Reduced motion: no aurora float, no count-up, no theme reveal
+
+---------------------------------------------------------------------
+12. PDF STYLE (pdfmake, matches the app)
+---------------------------------------------------------------------
+Header band: full-width rectangle filled #4F46E5 (pdfmake canvas) with
+company name + report title in white; filters line below in #64748B.
+Summary: 4 rounded boxes — Solde initial (#F1F4FA), Entrées (#E6FAF2,
+value #059669), Dépenses (#FFEEF1, value #E11D48), Solde final
+(#EEF0FF, value #4F46E5).
+Tables: header fill #F1F4FA, 8pt bold uppercase #4B5569; rows 9pt,
+horizontal lines #E2E7F1; amounts right, "+" green / "−" red;
+category name preceded by a small dot in the category color.
+Footer: company left, "Page X / Y" right, 8pt #707A8F.
 
 ---------------------------------------------------------------------
 13. DO / DON'T
 ---------------------------------------------------------------------
-DO   use the tokens and shared components only
-DO   keep one primary action per area, align numbers right
-DO   test every screen in light AND dark, desktop AND mobile
-DON'T use pure #000 / pure #FFF text in dark mode
-DON'T use more than 3 colors in one card (besides the neutral ones)
-DON'T use spinners for page loads, or animations over 300ms
-DON'T center-align table numbers or mix decimal formats
-DON'T add another UI/icon library without asking
+DO   use theme.css classes and tokens only
+DO   check every screen in light AND dark, desktop AND mobile
+DO   keep gradients for accents; keep reading areas calm
+DON'T hardcode hex colors in components (except chart gradients
+      and category colors from the DB)
+DON'T put two gradient buttons side by side
+DON'T animate width/height/top/left, or exceed the durations above
+DON'T add another UI or icon library without asking

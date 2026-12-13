@@ -5,6 +5,7 @@ import { extractApiErrorMessage } from '../api/http';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import DataTable from '../components/DataTable.vue';
 import Modal from '../components/Modal.vue';
+import { useAuthStore } from '../stores/auth';
 import { useCategoriesStore } from '../stores/categories';
 import { useToastStore } from '../stores/toast';
 
@@ -22,6 +23,8 @@ const PRESET_COLORS = [
 ];
 
 const categoriesStore = useCategoriesStore();
+const authStore = useAuthStore();
+const isAdmin = computed(() => authStore.user?.role === 'admin');
 const toastStore = useToastStore();
 
 const showArchived = ref(true);
@@ -168,7 +171,7 @@ async function handleDelete(): Promise<void> {
             <th class="px-6 py-3.5">Couleur</th>
             <th class="px-6 py-3.5">Nom</th>
             <th class="px-6 py-3.5">Statut</th>
-            <th class="px-6 py-3.5 text-right">Actions</th>
+            <th v-if="isAdmin" class="px-6 py-3.5 text-right">Actions</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-border bg-surface">
@@ -197,7 +200,7 @@ async function handleDelete(): Promise<void> {
                 {{ cat.isArchived ? 'Archivé' : 'Actif' }}
               </span>
             </td>
-            <td class="px-6 py-4 text-right">
+            <td v-if="isAdmin" class="px-6 py-4 text-right">
               <div class="inline-flex items-center gap-2">
                 <button
                   type="button"
