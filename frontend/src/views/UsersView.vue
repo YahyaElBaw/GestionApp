@@ -180,14 +180,14 @@ onMounted(() => {
   <div class="space-y-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Utilisateurs</h1>
-        <p class="mt-1 text-sm text-slate-500">
+        <h1 class="text-2xl font-bold text-text">Utilisateurs</h1>
+        <p class="mt-1 text-sm text-muted">
           Gérez les comptes ayant accès à l'application et leurs rôles.
         </p>
       </div>
       <button
         type="button"
-        class="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+        class="inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-card transition hover:bg-primary-hover"
         @click="openCreateModal"
       >
         + Nouvel utilisateur
@@ -196,23 +196,23 @@ onMounted(() => {
 
     <div
       v-if="loadError"
-      class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+      class="rounded-xl border border-expense/30 bg-expense-soft p-4 text-sm text-expense"
     >
       {{ loadError }}
     </div>
 
-    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div v-if="loading" class="p-8 text-center text-sm text-slate-500">
+    <div class="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
+      <div v-if="loading" class="p-8 text-center text-sm text-muted">
         Chargement des utilisateurs...
       </div>
 
-      <div v-else-if="users.length === 0" class="p-8 text-center text-sm text-slate-500">
+      <div v-else-if="users.length === 0" class="p-8 text-center text-sm text-muted">
         Aucun utilisateur trouvé.
       </div>
 
       <div v-else class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-          <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <table class="min-w-full divide-y divide-border text-left text-sm">
+          <thead class="bg-surface-2 text-xs font-semibold uppercase tracking-wide text-muted">
             <tr>
               <th class="px-6 py-3.5">Nom</th>
               <th class="px-6 py-3.5">Adresse e-mail</th>
@@ -221,47 +221,47 @@ onMounted(() => {
               <th class="px-6 py-3.5 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100 bg-white">
-            <tr v-for="item in users" :key="item.id" class="transition hover:bg-slate-50/70">
-              <td class="px-6 py-4 font-medium text-slate-900">
+          <tbody class="divide-y divide-border bg-surface">
+            <tr v-for="item in users" :key="item.id" class="transition hover:bg-surface-2/60">
+              <td class="px-6 py-4 font-medium text-text">
                 <div class="flex items-center gap-2">
                   <span>{{ item.name }}</span>
                   <span
                     v-if="item.id === authStore.user?.id"
-                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600"
+                    class="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-muted"
                   >
                     Vous
                   </span>
                 </div>
               </td>
-              <td class="px-6 py-4 text-slate-600">{{ item.email }}</td>
+              <td class="px-6 py-4 text-muted">{{ item.email }}</td>
               <td class="px-6 py-4">
                 <span
                   class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold"
                   :class="
                     item.role === 'admin'
-                      ? 'bg-indigo-100 text-indigo-800'
-                      : 'bg-slate-100 text-slate-700'
+                      ? 'bg-primary-soft text-primary'
+                      : 'bg-surface-2 text-text'
                   "
                 >
                   {{ item.role === 'admin' ? 'Administrateur' : 'Utilisateur' }}
                 </span>
               </td>
-              <td class="px-6 py-4 font-mono text-xs text-slate-500">
+              <td class="px-6 py-4 font-mono text-xs text-muted">
                 {{ formatCreatedAt(item.createdAt) }}
               </td>
               <td class="px-6 py-4 text-right">
                 <div class="inline-flex items-center gap-2">
                   <button
                     type="button"
-                    class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                    class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text transition hover:bg-surface-2"
                     @click="openEditModal(item)"
                   >
                     Modifier
                   </button>
                   <button
                     type="button"
-                    class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    class="rounded-lg border border-expense/30 px-3 py-1.5 text-xs font-semibold text-expense transition hover:bg-expense-soft disabled:cursor-not-allowed disabled:opacity-40"
                     :disabled="item.id === authStore.user?.id"
                     :title="
                       item.id === authStore.user?.id
@@ -289,16 +289,14 @@ onMounted(() => {
       <form class="space-y-4" @submit.prevent="handleSave">
         <div
           v-if="formError"
-          class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          class="rounded-lg border border-expense/30 bg-expense-soft px-4 py-3 text-sm text-expense"
           role="alert"
         >
           {{ formError }}
         </div>
 
         <div>
-          <label for="user-name" class="block text-sm font-medium text-slate-700">
-            Nom complet
-          </label>
+          <label for="user-name" class="block text-sm font-medium text-text"> Nom complet </label>
           <input
             id="user-name"
             v-model="formName"
@@ -306,12 +304,12 @@ onMounted(() => {
             required
             maxlength="100"
             placeholder="Ex. Yahya ElBaw"
-            class="mt-1 block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
         </div>
 
         <div>
-          <label for="user-email" class="block text-sm font-medium text-slate-700">
+          <label for="user-email" class="block text-sm font-medium text-text">
             Adresse e-mail
           </label>
           <input
@@ -320,28 +318,28 @@ onMounted(() => {
             type="email"
             required
             placeholder="exemple@domaine.com"
-            class="mt-1 block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
         </div>
 
         <div>
-          <label for="user-role" class="block text-sm font-medium text-slate-700"> Rôle </label>
+          <label for="user-role" class="block text-sm font-medium text-text"> Rôle </label>
           <select
             id="user-role"
             v-model="formRole"
             :disabled="isEditingSelf"
-            class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 disabled:bg-slate-100 disabled:text-slate-500"
+            class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-surface-2 disabled:text-muted"
           >
             <option value="user">Utilisateur</option>
             <option value="admin">Administrateur</option>
           </select>
-          <p v-if="isEditingSelf" class="mt-1 text-xs text-slate-400">
+          <p v-if="isEditingSelf" class="mt-1 text-xs text-subtle">
             Vous ne pouvez pas retirer vos propres droits administrateur.
           </p>
         </div>
 
         <div>
-          <label for="user-password" class="block text-sm font-medium text-slate-700">
+          <label for="user-password" class="block text-sm font-medium text-text">
             {{
               editingUser ? 'Nouveau mot de passe (optionnel)' : 'Mot de passe (min. 6 caractères)'
             }}
@@ -355,14 +353,14 @@ onMounted(() => {
             :placeholder="
               editingUser ? 'Laisser vide pour conserver le mot de passe actuel' : '••••••••'
             "
-            class="mt-1 block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
         </div>
 
         <div class="flex items-center justify-end gap-3 pt-2">
           <button
             type="button"
-            class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            class="rounded-lg border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-2"
             :disabled="saving"
             @click="closeModal"
           >
@@ -370,7 +368,7 @@ onMounted(() => {
           </button>
           <button
             type="submit"
-            class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+            class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
             :disabled="saving"
           >
             <span v-if="saving">Enregistrement...</span>

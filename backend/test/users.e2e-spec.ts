@@ -101,6 +101,11 @@ describe('Users Management (e2e)', () => {
       .expect(200);
 
     await userAgent.get('/api/users').expect(403);
+    await userAgent.get('/api/imports').expect(403);
+    await userAgent
+      .post('/api/imports/000000000000000000000000/rollback')
+      .send({ force: false })
+      .expect(403);
 
     // 6. Admin cannot delete own account (400)
     await adminAgent.delete(`/api/users/${adminId}`).expect(400);

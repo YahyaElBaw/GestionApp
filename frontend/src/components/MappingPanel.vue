@@ -60,12 +60,12 @@ function handleSubmit(): void {
 
 <template>
   <form
-    class="rounded-xl border border-amber-200 bg-amber-50/50 p-6 shadow-sm space-y-5"
+    class="rounded-xl border border-warning/30 bg-warning-soft/50 p-6 shadow-card space-y-5"
     @submit.prevent="handleSubmit"
   >
     <div>
-      <h2 class="text-lg font-bold text-slate-900">Mappage manuel des colonnes JSON</h2>
-      <p class="mt-1 text-sm text-slate-600">
+      <h2 class="text-lg font-bold text-text">Mappage manuel des colonnes JSON</h2>
+      <p class="mt-1 text-sm text-muted">
         Certaines clés de votre fichier n'ont pas été reconnues automatiquement. Associez chaque
         champ cible à la clé correspondante.
       </p>
@@ -73,11 +73,11 @@ function handleSubmit(): void {
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <div>
-        <label class="block text-xs font-semibold uppercase text-slate-700"> Date * </label>
+        <label class="block text-xs font-semibold uppercase text-text"> Date * </label>
         <select
           v-model="form.date"
           required
-          class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm"
         >
           <option value="" disabled>Choisir une clé...</option>
           <option v-for="k in availableKeys" :key="k" :value="k">{{ k }}</option>
@@ -85,11 +85,11 @@ function handleSubmit(): void {
       </div>
 
       <div>
-        <label class="block text-xs font-semibold uppercase text-slate-700"> Montant * </label>
+        <label class="block text-xs font-semibold uppercase text-text"> Montant * </label>
         <select
           v-model="form.amount"
           required
-          class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm"
         >
           <option value="" disabled>Choisir une clé...</option>
           <option v-for="k in availableKeys" :key="k" :value="k">{{ k }}</option>
@@ -97,10 +97,10 @@ function handleSubmit(): void {
       </div>
 
       <div>
-        <label class="block text-xs font-semibold uppercase text-slate-700"> Description </label>
+        <label class="block text-xs font-semibold uppercase text-text"> Description </label>
         <select
           v-model="form.description"
-          class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm"
         >
           <option value="">(Aucune — défaut)</option>
           <option v-for="k in availableKeys" :key="k" :value="k">{{ k }}</option>
@@ -108,12 +108,12 @@ function handleSubmit(): void {
       </div>
 
       <div>
-        <label class="block text-xs font-semibold uppercase text-slate-700">
+        <label class="block text-xs font-semibold uppercase text-text">
           Type (recette / dépense)
         </label>
         <select
           v-model="form.type"
-          class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm"
         >
           <option value="">(Déduire par signe du montant)</option>
           <option v-for="k in availableKeys" :key="k" :value="k">{{ k }}</option>
@@ -121,12 +121,10 @@ function handleSubmit(): void {
       </div>
 
       <div>
-        <label class="block text-xs font-semibold uppercase text-slate-700">
-          Catégorie (sorties)
-        </label>
+        <label class="block text-xs font-semibold uppercase text-text"> Catégorie (sorties) </label>
         <select
           v-model="form.category"
-          class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm"
         >
           <option value="">(Défaut)</option>
           <option v-for="k in availableKeys" :key="k" :value="k">{{ k }}</option>
@@ -134,12 +132,10 @@ function handleSubmit(): void {
       </div>
 
       <div>
-        <label class="block text-xs font-semibold uppercase text-slate-700">
-          Groupe (sorties)
-        </label>
+        <label class="block text-xs font-semibold uppercase text-text"> Groupe (sorties) </label>
         <select
           v-model="form.group"
-          class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm"
         >
           <option value="">(Défaut)</option>
           <option v-for="k in availableKeys" :key="k" :value="k">{{ k }}</option>
@@ -149,23 +145,21 @@ function handleSubmit(): void {
 
     <div
       v-if="form.type && sampleTypeValues.length > 0"
-      class="rounded-lg border border-amber-200 bg-white p-4 space-y-3"
+      class="rounded-lg border border-warning/30 bg-surface p-4 space-y-3"
     >
-      <p class="text-xs font-semibold uppercase text-slate-700">
-        Correspondance des valeurs de type
-      </p>
+      <p class="text-xs font-semibold uppercase text-text">Correspondance des valeurs de type</p>
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div
           v-for="val in sampleTypeValues"
           :key="val"
-          class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2"
+          class="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
         >
-          <span class="font-mono text-xs font-semibold text-slate-800">
+          <span class="font-mono text-xs font-semibold text-text">
             {{ val }}
           </span>
           <select
             v-model="form.typeValueMap[val]"
-            class="rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+            class="rounded border border-border-strong bg-surface px-2 py-1 text-xs"
           >
             <option value="entry">Recette (Entrée)</option>
             <option value="extract">Dépense (Sortie)</option>
@@ -178,7 +172,7 @@ function handleSubmit(): void {
       <button
         type="submit"
         :disabled="loading"
-        class="rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+        class="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
       >
         {{ loading ? 'Analyse en cours...' : 'Relancer la prévisualisation' }}
       </button>

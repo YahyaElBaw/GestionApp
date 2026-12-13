@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { X } from 'lucide-vue-next';
 import { onMounted, onUnmounted } from 'vue';
 
 const props = withDefaults(
@@ -33,42 +34,37 @@ onUnmounted(() => {
 
 <template>
   <Teleport to="body">
-    <Transition
-      enter-active-class="transition duration-200 ease-out"
-      enter-from-class="opacity-0"
-      enter-to-class="opacity-100"
-      leave-active-class="transition duration-150 ease-in"
-      leave-from-class="opacity-100"
-      leave-to-class="opacity-0"
-    >
+    <Transition name="fade">
       <div
         v-if="open"
         class="fixed inset-0 z-40 flex items-center justify-center p-4"
         role="dialog"
         aria-modal="true"
       >
-        <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm" @click="emit('close')" />
+        <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" @click="emit('close')" />
 
-        <div
-          class="relative z-10 w-full rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xl"
-          :class="maxWidthClass"
-        >
-          <div class="flex items-center justify-between border-b border-slate-100 pb-4">
-            <h3 class="text-lg font-bold tracking-tight text-slate-900">{{ title }}</h3>
-            <button
-              type="button"
-              class="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              aria-label="Fermer"
-              @click="emit('close')"
-            >
-              ✕
-            </button>
-          </div>
+        <Transition name="scale-in" appear>
+          <div
+            class="relative z-10 w-full rounded-card border border-border bg-surface p-6 text-text shadow-popover"
+            :class="maxWidthClass"
+          >
+            <div class="flex items-center justify-between border-b border-border pb-4">
+              <h3 class="text-base font-semibold tracking-tight text-text">{{ title }}</h3>
+              <button
+                type="button"
+                class="flex h-8 w-8 items-center justify-center rounded-control text-muted hover:bg-surface-2 hover:text-text"
+                aria-label="Fermer"
+                @click="emit('close')"
+              >
+                <X :size="18" :stroke-width="1.75" />
+              </button>
+            </div>
 
-          <div class="mt-4">
-            <slot />
+            <div class="mt-4">
+              <slot />
+            </div>
           </div>
-        </div>
+        </Transition>
       </div>
     </Transition>
   </Teleport>

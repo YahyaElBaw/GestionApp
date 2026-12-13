@@ -9,6 +9,7 @@ import {
 import { Response } from 'express';
 import { AUTH_COOKIE_NAME } from '../common/cookie.util';
 import { AuthenticatedUser, CurrentUser } from '../common/decorators/current-user.decorator';
+import { Roles } from '../common/decorators/roles.decorator';
 import { CommitImportDto, PreviewImportDto, RollbackImportDto } from './dto/import.dto';
 import { ImportsService } from './imports.service';
 
@@ -29,6 +30,7 @@ export class ImportsController {
   }
 
   @Get()
+  @Roles('admin')
   @ApiOperation({ summary: 'List committed and rolled-back import batches' })
   @ApiOkResponse({ description: 'Import batch history' })
   findAllHistory() {
@@ -68,6 +70,7 @@ export class ImportsController {
   }
 
   @Post(':id/rollback')
+  @Roles('admin')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Roll back a committed import batch by soft-deleting its rows (Rule R12)',

@@ -39,22 +39,20 @@ async function handleSubmit(): Promise<void> {
 
 <template>
   <div>
-    <h2 class="text-xl font-bold text-slate-900">Connexion</h2>
-    <p class="mt-1 text-sm text-slate-500">
-      Connectez-vous pour accéder à votre espace de trésorerie.
-    </p>
+    <h2 class="text-xl font-bold text-text">Connexion</h2>
+    <p class="mt-1 text-sm text-muted">Connectez-vous pour accéder à votre espace de trésorerie.</p>
 
     <form class="mt-6 space-y-4" @submit.prevent="handleSubmit">
       <div
         v-if="errorMessage"
-        class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        class="rounded-lg border border-expense/30 bg-expense-soft px-4 py-3 text-sm text-expense"
         role="alert"
       >
         {{ errorMessage }}
       </div>
 
       <div>
-        <label for="email" class="block text-sm font-medium text-slate-700"> Adresse e-mail </label>
+        <label for="email" class="block text-sm font-medium text-text"> Adresse e-mail </label>
         <input
           id="email"
           v-model="email"
@@ -62,14 +60,12 @@ async function handleSubmit(): Promise<void> {
           autocomplete="email"
           required
           placeholder="admin@gestion.local"
-          class="mt-1 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+          class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2.5 text-sm text-text shadow-card focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
         />
       </div>
 
       <div>
-        <label for="password" class="block text-sm font-medium text-slate-700">
-          Mot de passe
-        </label>
+        <label for="password" class="block text-sm font-medium text-text"> Mot de passe </label>
         <input
           id="password"
           v-model="password"
@@ -77,14 +73,14 @@ async function handleSubmit(): Promise<void> {
           autocomplete="current-password"
           required
           placeholder="••••••••"
-          class="mt-1 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+          class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2.5 text-sm text-text shadow-card focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
         />
       </div>
 
       <button
         type="submit"
         :disabled="authStore.loading"
-        class="flex w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        class="flex w-full items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-card transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
       >
         <span v-if="authStore.loading">Connexion en cours...</span>
         <span v-else>Se connecter</span>

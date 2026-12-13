@@ -367,7 +367,7 @@ onMounted(async () => {
       <div class="space-y-2">
         <RouterLink
           to="/groups"
-          class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900"
+          class="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-text"
         >
           <span>←</span>
           <span>Retour aux groupes</span>
@@ -375,37 +375,35 @@ onMounted(async () => {
 
         <div v-if="detail" class="space-y-1">
           <div class="flex flex-wrap items-center gap-2.5">
-            <span
-              class="rounded-lg bg-slate-900 px-2.5 py-1 font-mono text-xs font-bold text-white"
-            >
+            <span class="rounded-lg bg-primary px-2.5 py-1 font-mono text-xs font-bold text-white">
               {{ detail.group.ref }}
             </span>
-            <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">
+            <h1 class="text-2xl font-extrabold tracking-tight text-text">
               {{ detail.group.name }}
             </h1>
             <span
-              class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700"
+              class="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary"
             >
               {{ scopeLabel(detail.group.scope) }}
             </span>
             <span
               v-if="!detail.group.isClosed"
-              class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800"
+              class="rounded-full bg-income-soft px-2.5 py-0.5 text-xs font-semibold text-income"
             >
               Actif
             </span>
             <span
               v-else
-              class="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700"
+              class="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-text"
             >
               Clôturé ({{ detail.group.closedAt ? formatDateDisplay(detail.group.closedAt) : '' }})
             </span>
           </div>
 
-          <p v-if="detail.group.description" class="text-sm text-slate-600">
+          <p v-if="detail.group.description" class="text-sm text-muted">
             {{ detail.group.description }}
           </p>
-          <p class="text-xs text-slate-400">
+          <p class="text-xs text-subtle">
             Créé le {{ formatDateDisplay(detail.group.createdDate) }}
           </p>
         </div>
@@ -416,7 +414,7 @@ onMounted(async () => {
         <button
           v-if="canAddEntry"
           type="button"
-          class="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"
+          class="rounded-xl bg-income px-4 py-2.5 text-sm font-semibold text-white shadow-card hover:bg-income/90"
           @click="openAddEntryModal"
         >
           + Ajouter une entrée
@@ -424,14 +422,14 @@ onMounted(async () => {
         <button
           v-if="canAddSortie"
           type="button"
-          class="rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-rose-700"
+          class="rounded-xl bg-expense px-4 py-2.5 text-sm font-semibold text-white shadow-card hover:bg-expense/90"
           @click="openAddSortieModal"
         >
           + Ajouter une sortie
         </button>
         <button
           type="button"
-          class="rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-amber-800 shadow-sm hover:bg-amber-50"
+          class="rounded-xl border border-warning/30 bg-surface px-3.5 py-2.5 text-sm font-semibold text-warning shadow-card hover:bg-warning-soft"
           @click="toggleClosed"
         >
           {{ detail.group.isClosed ? 'Réouvrir' : 'Clôturer' }}
@@ -439,7 +437,7 @@ onMounted(async () => {
         <button
           type="button"
           :disabled="downloadingPdf"
-          class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
+          class="rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm font-semibold text-text shadow-card hover:bg-surface-2 disabled:opacity-60"
           @click="handleDownloadPdf"
         >
           {{ downloadingPdf ? 'PDF...' : 'Télécharger PDF' }}
@@ -449,9 +447,11 @@ onMounted(async () => {
 
     <div
       v-if="loading"
-      class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-14 text-sm text-slate-500"
+      class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-surface p-14 text-sm text-muted"
     >
-      <div class="h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900" />
+      <div
+        class="h-6 w-6 animate-spin rounded-full border-2 border-border-strong border-t-slate-900"
+      />
       <span>Chargement du groupe...</span>
     </div>
 
@@ -459,7 +459,7 @@ onMounted(async () => {
       <!-- Closed Notice -->
       <div
         v-if="detail.group.isClosed"
-        class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        class="rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-amber-900"
       >
         Ce groupe est clôturé : réouvrez-le pour y ajouter de nouvelles entrées ou sorties.
       </div>
@@ -474,14 +474,14 @@ onMounted(async () => {
           :subtext="`${detail.group.entriesCount} opération(s)`"
           variant="positive"
         >
-          <MoneyText :amount="detail.group.entriesAmount" class="text-emerald-700" />
+          <MoneyText :amount="detail.group.entriesAmount" class="text-income" />
         </StatCard>
         <StatCard
           label="Sorties (Dépensé)"
           :subtext="`${detail.group.extractsCount} opération(s)`"
           variant="negative"
         >
-          <MoneyText :amount="detail.group.spentAmount" class="text-rose-700" />
+          <MoneyText :amount="detail.group.spentAmount" class="text-expense" />
         </StatCard>
         <StatCard label="Reste" subtext="Montant + Entrées - Sorties" variant="highlight">
           <MoneyText :amount="detail.group.remainingAmount" />
@@ -490,16 +490,16 @@ onMounted(async () => {
 
       <!-- Unified Filter Bar -->
       <div
-        class="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+        class="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 shadow-card sm:flex-row sm:items-center sm:justify-between"
       >
-        <div class="inline-flex rounded-xl bg-slate-100 p-1">
+        <div class="inline-flex rounded-xl bg-surface-2 p-1">
           <button
             type="button"
             class="rounded-lg px-3.5 py-1.5 text-xs font-semibold transition"
             :class="
               typeFilter === 'all'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-surface text-text shadow-card'
+                : 'text-muted hover:text-text'
             "
             @click="typeFilter = 'all'"
           >
@@ -510,8 +510,8 @@ onMounted(async () => {
             class="rounded-lg px-3.5 py-1.5 text-xs font-semibold transition"
             :class="
               typeFilter === 'entry'
-                ? 'bg-white text-emerald-700 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-surface text-income shadow-card'
+                : 'text-muted hover:text-text'
             "
             @click="typeFilter = 'entry'"
           >
@@ -522,8 +522,8 @@ onMounted(async () => {
             class="rounded-lg px-3.5 py-1.5 text-xs font-semibold transition"
             :class="
               typeFilter === 'extract'
-                ? 'bg-white text-rose-700 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-surface text-expense shadow-card'
+                : 'text-muted hover:text-text'
             "
             @click="typeFilter = 'extract'"
           >
@@ -536,23 +536,23 @@ onMounted(async () => {
             v-model="searchQuery"
             type="search"
             placeholder="Rechercher par description, catégorie ou montant..."
-            class="block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="block w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
         </div>
       </div>
 
       <!-- Filtered Summary Bar -->
       <div
-        class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-100/70 px-5 py-3 text-sm"
+        class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface-2/70 px-5 py-3 text-sm"
       >
-        <span class="font-medium text-slate-700">
+        <span class="font-medium text-text">
           {{ filteredOperations.length }} opération(s) affichée(s)
         </span>
         <div class="flex flex-wrap items-center gap-4 font-semibold">
-          <span v-if="typeFilter !== 'extract'" class="text-emerald-700">
+          <span v-if="typeFilter !== 'extract'" class="text-income">
             Entrées : +<MoneyText :amount="filteredTotals.entriesMillimes" />
           </span>
-          <span v-if="typeFilter !== 'entry'" class="text-rose-700">
+          <span v-if="typeFilter !== 'entry'" class="text-expense">
             Sorties : -<MoneyText :amount="filteredTotals.extractsMillimes" />
           </span>
         </div>
@@ -563,8 +563,8 @@ onMounted(async () => {
         :empty="filteredOperations.length === 0"
         empty-message="Aucune opération dans ce groupe pour les filtres sélectionnés."
       >
-        <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-          <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <table class="min-w-full divide-y divide-border text-left text-sm">
+          <thead class="bg-surface-2 text-xs font-semibold uppercase tracking-wide text-muted">
             <tr>
               <th class="px-6 py-3.5">Date</th>
               <th class="px-6 py-3.5">Type</th>
@@ -574,13 +574,13 @@ onMounted(async () => {
               <th class="px-6 py-3.5 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100 bg-white">
+          <tbody class="divide-y divide-border bg-surface">
             <tr
               v-for="op in filteredOperations"
               :key="`${op.kind}-${op.id}`"
-              class="transition hover:bg-slate-50/80"
+              class="transition hover:bg-surface-2/60"
             >
-              <td class="whitespace-nowrap px-6 py-4 font-mono text-xs text-slate-600">
+              <td class="whitespace-nowrap px-6 py-4 font-mono text-xs text-muted">
                 {{ formatDateDisplay(op.date) }}
               </td>
               <td class="whitespace-nowrap px-6 py-4">
@@ -588,14 +588,14 @@ onMounted(async () => {
                   class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold"
                   :class="
                     op.kind === 'entry'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-rose-100 text-rose-800'
+                      ? 'bg-income-soft text-income'
+                      : 'bg-expense-soft text-expense'
                   "
                 >
                   {{ op.kind === 'entry' ? 'Entrée' : 'Sortie' }}
                 </span>
               </td>
-              <td class="px-6 py-4 font-medium text-slate-900">
+              <td class="px-6 py-4 font-medium text-text">
                 {{ op.description }}
               </td>
               <td class="whitespace-nowrap px-6 py-4">
@@ -604,13 +604,13 @@ onMounted(async () => {
                     class="h-2.5 w-2.5 rounded-full"
                     :style="{ backgroundColor: op.category.color }"
                   />
-                  <span class="text-slate-700">{{ op.category.name }}</span>
+                  <span class="text-text">{{ op.category.name }}</span>
                 </div>
-                <span v-else class="text-slate-400">—</span>
+                <span v-else class="text-subtle">—</span>
               </td>
               <td
                 class="whitespace-nowrap px-6 py-4 text-right font-semibold"
-                :class="op.kind === 'entry' ? 'text-emerald-700' : 'text-rose-700'"
+                :class="op.kind === 'entry' ? 'text-income' : 'text-expense'"
               >
                 {{ op.kind === 'entry' ? '+' : '-' }}<MoneyText :amount="op.amount" />
               </td>
@@ -618,14 +618,14 @@ onMounted(async () => {
                 <div class="inline-flex items-center gap-2">
                   <button
                     type="button"
-                    class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text hover:bg-surface-2"
                     @click="openEditOperation(op)"
                   >
                     Modifier
                   </button>
                   <button
                     type="button"
-                    class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                    class="rounded-lg border border-expense/30 px-3 py-1.5 text-xs font-semibold text-expense hover:bg-expense-soft"
                     @click="deletingOp = op"
                   >
                     Supprimer
@@ -647,24 +647,24 @@ onMounted(async () => {
       <form class="space-y-4" @submit.prevent="handleSaveSortie">
         <div
           v-if="sortieError"
-          class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          class="rounded-lg border border-expense/30 bg-expense-soft px-4 py-3 text-sm text-expense"
         >
           {{ sortieError }}
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
-            <label class="block text-sm font-medium text-slate-700">Date</label>
+            <label class="block text-sm font-medium text-text">Date</label>
             <input
               v-model="sortieDate"
               type="date"
               :max="todayIsoDate()"
               required
-              class="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+              class="mt-1 block w-full rounded-xl border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
           <div>
-            <label class="block text-sm font-medium text-slate-700">Montant</label>
+            <label class="block text-sm font-medium text-text">Montant</label>
             <div class="mt-1">
               <MoneyInput v-model="sortieAmount" />
             </div>
@@ -672,23 +672,23 @@ onMounted(async () => {
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-slate-700">Description</label>
+          <label class="block text-sm font-medium text-text">Description</label>
           <input
             v-model="sortieDesc"
             type="text"
             required
             maxlength="255"
             placeholder="Ex. Achat matériel"
-            class="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="mt-1 block w-full rounded-xl border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-slate-700">Catégorie</label>
+          <label class="block text-sm font-medium text-text">Catégorie</label>
           <select
             v-model="sortieCategoryId"
             required
-            class="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="mt-1 block w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           >
             <option value="" disabled>Choisir une catégorie...</option>
             <option v-for="cat in selectableCategories" :key="cat.id" :value="cat.id">
@@ -700,7 +700,7 @@ onMounted(async () => {
         <div class="flex items-center justify-end gap-3 pt-2">
           <button
             type="button"
-            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            class="rounded-xl border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-2"
             :disabled="savingSortie"
             @click="sortieModalOpen = false"
           >
@@ -708,7 +708,7 @@ onMounted(async () => {
           </button>
           <button
             type="submit"
-            class="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+            class="rounded-xl bg-expense px-4 py-2 text-sm font-semibold text-white hover:bg-expense/90 disabled:opacity-60"
             :disabled="savingSortie"
           >
             {{
@@ -732,24 +732,24 @@ onMounted(async () => {
       <form class="space-y-4" @submit.prevent="handleSaveEntry">
         <div
           v-if="entryError"
-          class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          class="rounded-lg border border-expense/30 bg-expense-soft px-4 py-3 text-sm text-expense"
         >
           {{ entryError }}
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
-            <label class="block text-sm font-medium text-slate-700">Date</label>
+            <label class="block text-sm font-medium text-text">Date</label>
             <input
               v-model="entryDate"
               type="date"
               :max="todayIsoDate()"
               required
-              class="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+              class="mt-1 block w-full rounded-xl border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
           <div>
-            <label class="block text-sm font-medium text-slate-700">Montant</label>
+            <label class="block text-sm font-medium text-text">Montant</label>
             <div class="mt-1">
               <MoneyInput v-model="entryAmount" />
             </div>
@@ -757,21 +757,21 @@ onMounted(async () => {
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-slate-700">Description</label>
+          <label class="block text-sm font-medium text-text">Description</label>
           <input
             v-model="entryDesc"
             type="text"
             required
             maxlength="255"
             placeholder="Ex. Apport ou règlement"
-            class="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="mt-1 block w-full rounded-xl border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
         </div>
 
         <div class="flex items-center justify-end gap-3 pt-2">
           <button
             type="button"
-            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            class="rounded-xl border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-2"
             :disabled="savingEntry"
             @click="entryModalOpen = false"
           >
@@ -779,7 +779,7 @@ onMounted(async () => {
           </button>
           <button
             type="submit"
-            class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+            class="rounded-xl bg-income px-4 py-2 text-sm font-semibold text-white hover:bg-income/90 disabled:opacity-60"
             :disabled="savingEntry"
           >
             {{

@@ -10,6 +10,7 @@ import {
 import { computed } from 'vue';
 import { Pie } from 'vue-chartjs';
 import { useSettingsStore } from '../../stores/settings';
+import { useThemeStore } from '../../stores/theme';
 import { formatTND, toMillimes } from '../../utils/money';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
@@ -25,6 +26,7 @@ const props = defineProps<{
 }>();
 
 const settingsStore = useSettingsStore();
+const themeStore = useThemeStore();
 
 const chartData = computed<ChartData<'pie'>>(() => ({
   labels: props.items.map((i) => i.categoryName),
@@ -33,7 +35,7 @@ const chartData = computed<ChartData<'pie'>>(() => ({
       data: props.items.map((i) => toMillimes(i.amount) / 1000),
       backgroundColor: props.items.map((i) => i.color),
       borderWidth: 2,
-      borderColor: '#ffffff',
+      borderColor: themeStore.isDark ? '#111827' : '#FFFFFF',
     },
   ],
 }));
@@ -45,6 +47,7 @@ const chartOptions = computed<ChartOptions<'pie'>>(() => ({
     legend: {
       position: 'bottom',
       labels: {
+        color: themeStore.isDark ? '#94A3B8' : '#64748B',
         boxWidth: 12,
         padding: 14,
       },
@@ -67,7 +70,7 @@ const chartOptions = computed<ChartOptions<'pie'>>(() => ({
   <div class="h-72 w-full">
     <div
       v-if="items.length === 0"
-      class="flex h-full items-center justify-center text-sm text-slate-400"
+      class="flex h-full items-center justify-center text-sm text-muted"
     >
       Aucune sortie enregistrée ce mois-ci.
     </div>

@@ -14,32 +14,28 @@ withDefaults(
 
 <template>
   <div
-    class="rounded-2xl border p-5 shadow-sm transition hover:shadow-md"
+    class="rounded-card border p-5 shadow-card transition-shadow duration-base hover:shadow-card-hover"
     :class="
       variant === 'highlight'
-        ? 'border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 text-white'
-        : 'border-slate-200/80 bg-white text-slate-900'
+        ? 'border-primary/25 bg-primary-soft/60 text-text'
+        : 'border-border bg-surface text-text'
     "
   >
     <p
-      class="text-[11px] font-semibold uppercase tracking-wider"
+      class="text-xs font-medium uppercase tracking-wider"
       :class="{
-        'text-indigo-200': variant === 'highlight',
-        'text-emerald-600': variant === 'positive',
-        'text-rose-600': variant === 'negative',
-        'text-slate-500': variant === 'default',
+        'text-primary': variant === 'highlight',
+        'text-income': variant === 'positive',
+        'text-expense': variant === 'negative',
+        'text-muted': variant === 'default',
       }"
     >
       {{ label }}
     </p>
-    <div class="mt-2 text-2xl font-bold tracking-tight">
+    <div class="mt-2 text-2xl font-bold tracking-tight tabular-nums">
       <slot />
     </div>
-    <p
-      v-if="subtext"
-      class="mt-1.5 text-xs"
-      :class="variant === 'highlight' ? 'text-slate-300' : 'text-slate-500'"
-    >
+    <p v-if="subtext" class="mt-1.5 text-xs text-muted">
       {{ subtext }}
     </p>
   </div>

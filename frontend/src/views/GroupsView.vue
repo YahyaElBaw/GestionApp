@@ -172,24 +172,24 @@ async function handleDelete(): Promise<void> {
   <div class="space-y-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Groupes</h1>
-        <p class="mt-1 text-sm text-slate-500">
+        <h1 class="text-2xl font-extrabold tracking-tight text-text">Groupes</h1>
+        <p class="mt-1 text-sm text-muted">
           Cliquez sur une ligne pour ouvrir la page complète du groupe, consulter ses opérations et
           ajouter des entrées ou sorties.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
-        <label class="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
+        <label class="inline-flex items-center gap-2 text-sm text-muted cursor-pointer">
           <input
             v-model="showArchived"
             type="checkbox"
-            class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+            class="h-4 w-4 rounded border-border-strong text-text focus:ring-slate-900"
           />
           <span>Afficher les archivés</span>
         </label>
         <button
           type="button"
-          class="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
+          class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-card hover:bg-primary-hover"
           @click="openCreate"
         >
           + Nouveau groupe
@@ -202,8 +202,8 @@ async function handleDelete(): Promise<void> {
       :empty="visibleGroups.length === 0"
       empty-message="Aucun groupe pour le moment. Créez-en un ou importez un fichier JSON."
     >
-      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <table class="min-w-full divide-y divide-border text-left text-sm">
+        <thead class="bg-surface-2 text-xs font-semibold uppercase tracking-wide text-muted">
           <tr>
             <th class="px-5 py-3.5">Réf.</th>
             <th class="px-5 py-3.5">Nom &amp; Description</th>
@@ -215,66 +215,66 @@ async function handleDelete(): Promise<void> {
             <th class="px-5 py-3.5 text-right">Actions</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100 bg-white">
+        <tbody class="divide-y divide-border bg-surface">
           <tr
             v-for="grp in visibleGroups"
             :key="grp.id"
-            class="cursor-pointer transition hover:bg-slate-50/90"
+            class="cursor-pointer transition hover:bg-surface-2/90"
             :class="grp.isArchived ? 'opacity-65' : ''"
             @click="goToDetail(grp)"
           >
             <td class="whitespace-nowrap px-5 py-4">
               <span
-                class="inline-flex rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-slate-800"
+                class="inline-flex rounded-lg bg-surface-2 px-2.5 py-1 font-mono text-xs font-semibold text-text"
               >
                 {{ grp.ref }}
               </span>
             </td>
             <td class="px-5 py-4">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="font-semibold text-slate-900">
+                <span class="font-semibold text-text">
                   {{ grp.name }}
                 </span>
                 <span
-                  class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700"
+                  class="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary"
                 >
                   {{ scopeLabel(grp.scope) }}
                 </span>
               </div>
-              <p v-if="grp.description" class="mt-0.5 text-xs text-slate-500 line-clamp-1">
+              <p v-if="grp.description" class="mt-0.5 text-xs text-muted line-clamp-1">
                 {{ grp.description }}
               </p>
-              <p class="mt-0.5 text-[11px] text-slate-400">
+              <p class="mt-0.5 text-[11px] text-subtle">
                 {{ grp.extractsCount }} sortie(s)
                 <template v-if="grp.entriesCount > 0">
                   · {{ grp.entriesCount }} entrée(s)
                 </template>
               </p>
             </td>
-            <td class="whitespace-nowrap px-5 py-4 font-mono text-xs text-slate-600">
+            <td class="whitespace-nowrap px-5 py-4 font-mono text-xs text-muted">
               {{ formatDateDisplay(grp.createdDate) }}
             </td>
             <td class="whitespace-nowrap px-5 py-4">
               <span
                 v-if="!grp.isClosed"
-                class="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800"
+                class="inline-flex rounded-full bg-income-soft px-2.5 py-0.5 text-xs font-semibold text-income"
               >
                 Actif
               </span>
               <span
                 v-else
-                class="inline-flex rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700"
+                class="inline-flex rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-text"
               >
                 Clôturé ({{ grp.closedAt ? formatDateDisplay(grp.closedAt) : '' }})
               </span>
             </td>
-            <td class="whitespace-nowrap px-5 py-4 text-right font-semibold text-slate-900">
+            <td class="whitespace-nowrap px-5 py-4 text-right font-semibold text-text">
               <MoneyText :amount="grp.amount" />
-              <div v-if="grp.entriesCount > 0" class="text-[11px] text-emerald-700">
+              <div v-if="grp.entriesCount > 0" class="text-[11px] text-income">
                 + <MoneyText :amount="grp.entriesAmount" />
               </div>
             </td>
-            <td class="whitespace-nowrap px-5 py-4 text-right font-semibold text-rose-700">
+            <td class="whitespace-nowrap px-5 py-4 text-right font-semibold text-expense">
               <MoneyText :amount="grp.spentAmount" />
             </td>
             <td class="whitespace-nowrap px-5 py-4 text-right font-bold">
@@ -284,21 +284,21 @@ async function handleDelete(): Promise<void> {
               <div class="inline-flex items-center gap-1.5">
                 <button
                   type="button"
-                  class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  class="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-semibold text-text hover:bg-surface-2"
                   @click="openEdit(grp)"
                 >
                   Modifier
                 </button>
                 <button
                   type="button"
-                  class="rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50"
+                  class="rounded-lg border border-warning/30 bg-surface px-2.5 py-1.5 text-xs font-semibold text-warning hover:bg-warning-soft"
                   @click="toggleClosed(grp)"
                 >
                   {{ grp.isClosed ? 'Réouvrir' : 'Clôturer' }}
                 </button>
                 <button
                   type="button"
-                  class="rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                  class="rounded-lg border border-expense/30 bg-surface px-2.5 py-1.5 text-xs font-semibold text-expense hover:bg-expense-soft"
                   @click="deletingItem = grp"
                 >
                   Supprimer
@@ -319,23 +319,21 @@ async function handleDelete(): Promise<void> {
       <form class="space-y-4" @submit.prevent="handleSave">
         <div
           v-if="formError"
-          class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          class="rounded-lg border border-expense/30 bg-expense-soft px-4 py-3 text-sm text-expense"
         >
           {{ formError }}
         </div>
 
         <div
           v-if="editingItem"
-          class="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs"
+          class="flex items-center justify-between rounded-xl bg-surface-2 px-3.5 py-2.5 text-xs"
         >
-          <span class="font-medium text-slate-600">Référence (générée automatiquement)</span>
-          <span class="font-mono font-bold text-slate-900">{{ editingItem.ref }}</span>
+          <span class="font-medium text-muted">Référence (générée automatiquement)</span>
+          <span class="font-mono font-bold text-text">{{ editingItem.ref }}</span>
         </div>
 
         <div>
-          <label for="grp-name" class="block text-sm font-medium text-slate-700">
-            Nom du groupe
-          </label>
+          <label for="grp-name" class="block text-sm font-medium text-text"> Nom du groupe </label>
           <input
             id="grp-name"
             v-model="formName"
@@ -343,12 +341,12 @@ async function handleDelete(): Promise<void> {
             required
             maxlength="120"
             placeholder="Ex. Dépenses décembre 2026"
-            class="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="mt-1 block w-full rounded-xl border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
         </div>
 
         <div>
-          <label for="grp-desc" class="block text-sm font-medium text-slate-700">
+          <label for="grp-desc" class="block text-sm font-medium text-text">
             Description (optionnel)
           </label>
           <textarea
@@ -357,19 +355,19 @@ async function handleDelete(): Promise<void> {
             rows="2"
             maxlength="500"
             placeholder="Ex. Charges et dépenses du mois..."
-            class="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="mt-1 block w-full rounded-xl border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
-            <label for="grp-scope" class="block text-sm font-medium text-slate-700">
+            <label for="grp-scope" class="block text-sm font-medium text-text">
               Type de groupe
             </label>
             <select
               id="grp-scope"
               v-model="formScope"
-              class="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+              class="mt-1 block w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             >
               <option value="extract">Sorties uniquement (défaut)</option>
               <option value="entry">Entrées uniquement</option>
@@ -378,7 +376,7 @@ async function handleDelete(): Promise<void> {
           </div>
 
           <div>
-            <label for="grp-amount" class="block text-sm font-medium text-slate-700">
+            <label for="grp-amount" class="block text-sm font-medium text-text">
               Montant initial du groupe
             </label>
             <div class="mt-1">
@@ -389,7 +387,7 @@ async function handleDelete(): Promise<void> {
 
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
-            <label for="grp-created" class="block text-sm font-medium text-slate-700">
+            <label for="grp-created" class="block text-sm font-medium text-text">
               Date de création
             </label>
             <input
@@ -397,19 +395,19 @@ async function handleDelete(): Promise<void> {
               v-model="formCreatedDate"
               type="date"
               required
-              class="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+              class="mt-1 block w-full rounded-xl border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
 
           <div>
-            <label for="grp-closed" class="block text-sm font-medium text-slate-700">
+            <label for="grp-closed" class="block text-sm font-medium text-text">
               Date de clôture (vide = Actif)
             </label>
             <input
               id="grp-closed"
               v-model="formClosedAt"
               type="date"
-              class="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+              class="mt-1 block w-full rounded-xl border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
         </div>
@@ -417,7 +415,7 @@ async function handleDelete(): Promise<void> {
         <div class="flex items-center justify-end gap-3 pt-2">
           <button
             type="button"
-            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            class="rounded-xl border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-2"
             :disabled="saving"
             @click="modalOpen = false"
           >
@@ -425,7 +423,7 @@ async function handleDelete(): Promise<void> {
           </button>
           <button
             type="submit"
-            class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+            class="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
             :disabled="saving"
           >
             {{ saving ? 'Enregistrement...' : editingItem ? 'Enregistrer' : 'Créer' }}

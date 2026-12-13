@@ -31,7 +31,7 @@ function onInput(event: Event): void {
 </script>
 
 <template>
-  <div class="relative rounded-lg shadow-sm">
+  <div class="relative rounded-control shadow-card">
     <input
       :id="props.id"
       :value="props.modelValue"
@@ -40,11 +40,11 @@ function onInput(event: Event): void {
       :required="props.required"
       :disabled="props.disabled"
       :placeholder="props.placeholder"
-      class="block w-full rounded-lg border border-slate-300 py-2 pl-3.5 pr-16 font-mono text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 disabled:bg-slate-100"
+      class="block w-full rounded-control border border-border-strong bg-surface py-2 pl-3.5 pr-16 text-sm font-medium tabular-nums text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-surface-2"
       @input="onInput"
     />
     <div
-      class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-xs font-semibold text-slate-500"
+      class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-xs font-semibold text-muted"
     >
       {{ settingsStore.currency }}
     </div>

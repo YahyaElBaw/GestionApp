@@ -142,8 +142,8 @@ export class PdfService {
               y1: 8,
               x2: 515,
               y2: 8,
-              lineWidth: 1,
-              lineColor: '#cbd5e1',
+              lineWidth: 1.5,
+              lineColor: '#4F46E5',
             },
           ],
           margin: [0, 4, 0, 14],
@@ -196,7 +196,7 @@ export class PdfService {
       styles: {
         companyName: { fontSize: 13, bold: true, color: '#0f172a' },
         companyMeta: { fontSize: 8.5, color: '#475569', margin: [0, 1, 0, 0] },
-        reportTitle: { fontSize: 13, bold: true, color: '#0f172a' },
+        reportTitle: { fontSize: 13, bold: true, color: '#4F46E5' },
         filterMeta: { fontSize: 9, color: '#334155', margin: [0, 2, 0, 0] },
         generatedMeta: { fontSize: 8, color: '#64748b', margin: [0, 2, 0, 0] },
         sectionTitle: {
@@ -266,13 +266,13 @@ export class PdfService {
             {
               text: formatTND(report.summary.totalEntriesMillimes, currency),
               alignment: 'right',
-              color: '#047857',
+              color: '#059669',
               bold: true,
             },
             {
               text: formatTND(report.summary.totalExtractsMillimes, currency),
               alignment: 'right',
-              color: '#be123c',
+              color: '#E11D48',
               bold: true,
             },
             {
@@ -600,7 +600,7 @@ export class PdfService {
             {
               text: formatTND(report.summary.totalGroupExtractsMillimes, currency),
               alignment: 'right',
-              color: '#be123c',
+              color: '#E11D48',
               bold: true,
             },
             {

@@ -102,7 +102,7 @@ function onSearchInput(): void {
   searchTimer = setTimeout(() => {
     page.value = 1;
     void loadEntries();
-  }, 300);
+  }, 150);
 }
 
 function clearImportBatchFilter(): void {
@@ -212,14 +212,14 @@ onMounted(async () => {
   <div class="space-y-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Entrées</h1>
-        <p class="mt-1 text-sm text-slate-500">
+        <h1 class="text-2xl font-bold text-text">Entrées</h1>
+        <p class="mt-1 text-sm text-muted">
           Encaissements et recettes enregistrés dans la trésorerie.
         </p>
       </div>
       <button
         type="button"
-        class="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+        class="rounded-lg bg-income px-4 py-2.5 text-sm font-semibold text-white shadow-card transition hover:bg-income/90"
         @click="openCreate"
       >
         + Nouvelle entrée
@@ -227,18 +227,18 @@ onMounted(async () => {
     </div>
 
     <!-- Filters Bar -->
-    <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+    <div class="rounded-xl border border-border bg-surface p-4 shadow-card space-y-3">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <DateRangePicker v-model:from="filterFrom" v-model:to="filterTo" @change="applyFilters" />
 
         <div class="flex flex-1 min-w-[220px] items-end gap-2">
           <div class="flex-1">
-            <label class="block text-xs font-medium text-slate-600">Recherche</label>
+            <label class="block text-xs font-medium text-muted">Recherche</label>
             <input
               v-model="filterSearch"
               type="search"
               placeholder="Rechercher par description ou montant..."
-              class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+              class="mt-1 block w-full rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               @input="onSearchInput"
               @search="applyFilters"
               @keyup.enter="applyFilters"
@@ -246,7 +246,7 @@ onMounted(async () => {
           </div>
           <button
             type="button"
-            class="rounded-lg bg-slate-900 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
+            class="rounded-lg bg-primary px-3.5 py-1.5 text-sm font-medium text-white hover:bg-primary-hover"
             @click="applyFilters"
           >
             Filtrer
@@ -256,7 +256,7 @@ onMounted(async () => {
 
       <div
         v-if="filterImportBatchId"
-        class="flex items-center justify-between rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-800"
+        class="flex items-center justify-between rounded-lg bg-primary-soft px-3 py-2 text-xs text-primary"
       >
         <span>Filtre actif : lignes issues du lot d'import sélectionné.</span>
         <button
@@ -271,12 +271,12 @@ onMounted(async () => {
 
     <!-- Filtered Summary Banner -->
     <div
-      class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50/70 px-5 py-3.5"
+      class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-income/30 bg-income-soft/70 px-5 py-3.5"
     >
       <span class="text-sm font-medium text-emerald-900">
         Total des entrées filtrées ({{ total }} ligne{{ total > 1 ? 's' : '' }})
       </span>
-      <MoneyText :amount="sumAmount" class="text-lg font-bold text-emerald-800" />
+      <MoneyText :amount="sumAmount" class="text-lg font-bold text-income" />
     </div>
 
     <!-- Table -->
@@ -290,8 +290,8 @@ onMounted(async () => {
       paginated
       @page-change="onPageChange"
     >
-      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <table class="min-w-full divide-y divide-border text-left text-sm">
+        <thead class="bg-surface-2 text-xs font-semibold uppercase tracking-wide text-muted">
           <tr>
             <th class="px-6 py-3.5">Date</th>
             <th class="px-6 py-3.5">Description</th>
@@ -299,37 +299,37 @@ onMounted(async () => {
             <th class="px-6 py-3.5 text-right">Actions</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100 bg-white">
-          <tr v-for="entry in items" :key="entry.id" class="transition hover:bg-slate-50/70">
-            <td class="whitespace-nowrap px-6 py-4 font-mono text-xs text-slate-600">
+        <tbody class="divide-y divide-border bg-surface">
+          <tr v-for="entry in items" :key="entry.id" class="transition hover:bg-surface-2/60">
+            <td class="whitespace-nowrap px-6 py-4 font-mono text-xs text-muted">
               {{ formatDateDisplay(entry.date) }}
             </td>
-            <td class="px-6 py-4 text-slate-900">
+            <td class="px-6 py-4 text-text">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="font-medium">{{ entry.description }}</span>
                 <span
                   v-if="entry.isImported"
-                  class="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-800"
+                  class="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-primary"
                 >
                   importé
                 </span>
               </div>
             </td>
-            <td class="whitespace-nowrap px-6 py-4 text-right font-semibold text-emerald-700">
+            <td class="whitespace-nowrap px-6 py-4 text-right font-semibold text-income">
               <MoneyText :amount="entry.amount" />
             </td>
             <td class="whitespace-nowrap px-6 py-4 text-right">
               <div class="inline-flex items-center gap-2">
                 <button
                   type="button"
-                  class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text hover:bg-surface-2"
                   @click="openEdit(entry)"
                 >
                   Modifier
                 </button>
                 <button
                   type="button"
-                  class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                  class="rounded-lg border border-expense/30 px-3 py-1.5 text-xs font-semibold text-expense hover:bg-expense-soft"
                   @click="deletingEntry = entry"
                 >
                   Supprimer
@@ -350,36 +350,32 @@ onMounted(async () => {
       <form class="space-y-4" @submit.prevent="handleSave">
         <div
           v-if="formError"
-          class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          class="rounded-lg border border-expense/30 bg-expense-soft px-4 py-3 text-sm text-expense"
         >
           {{ formError }}
         </div>
 
         <div>
-          <label for="entry-date" class="block text-sm font-medium text-slate-700"> Date </label>
+          <label for="entry-date" class="block text-sm font-medium text-text"> Date </label>
           <input
             id="entry-date"
             v-model="formDate"
             type="date"
             :max="todayIsoDate()"
             required
-            class="mt-1 block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
         </div>
 
         <div>
-          <label for="entry-amount" class="block text-sm font-medium text-slate-700">
-            Montant
-          </label>
+          <label for="entry-amount" class="block text-sm font-medium text-text"> Montant </label>
           <div class="mt-1">
             <MoneyInput id="entry-amount" v-model="formAmount" />
           </div>
         </div>
 
         <div>
-          <label for="entry-desc" class="block text-sm font-medium text-slate-700">
-            Description
-          </label>
+          <label for="entry-desc" class="block text-sm font-medium text-text"> Description </label>
           <input
             id="entry-desc"
             v-model="formDescription"
@@ -387,38 +383,38 @@ onMounted(async () => {
             required
             maxlength="255"
             placeholder="Ex. Vente comptoir"
-            class="mt-1 block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
         </div>
 
-        <div class="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+        <div class="rounded-lg border border-border bg-surface-2/60 p-3.5 space-y-3">
           <label
-            class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer"
+            class="inline-flex items-center gap-2.5 text-sm font-medium text-text cursor-pointer"
           >
             <input
               v-model="linkWithGroup"
               type="checkbox"
-              class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+              class="h-4 w-4 rounded border-border-strong text-text focus:ring-slate-900"
             />
             <span>Associer à un groupe</span>
           </label>
 
           <div v-if="linkWithGroup">
-            <label for="entry-grp" class="block text-xs font-medium text-slate-600">
+            <label for="entry-grp" class="block text-xs font-medium text-muted">
               Groupe (Entrées ou Entrées &amp; Sorties)
             </label>
             <select
               id="entry-grp"
               v-model="formGroupId"
               required
-              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+              class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             >
               <option value="" disabled>Choisir un groupe...</option>
               <option v-for="grp in selectableGroups" :key="grp.id" :value="grp.id">
                 {{ grp.ref }} — {{ grp.name }}{{ grp.isClosed ? ' (clôturé)' : '' }}
               </option>
             </select>
-            <p v-if="selectableGroups.length === 0" class="mt-1 text-xs text-amber-700">
+            <p v-if="selectableGroups.length === 0" class="mt-1 text-xs text-warning">
               Aucun groupe actif de type « Entrées » ou « Entrées &amp; Sorties » disponible.
             </p>
           </div>
@@ -427,7 +423,7 @@ onMounted(async () => {
         <div class="flex items-center justify-end gap-3 pt-2">
           <button
             type="button"
-            class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            class="rounded-lg border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-2"
             :disabled="saving"
             @click="modalOpen = false"
           >
@@ -435,7 +431,7 @@ onMounted(async () => {
           </button>
           <button
             type="submit"
-            class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+            class="rounded-lg bg-income px-4 py-2 text-sm font-semibold text-white hover:bg-income/90 disabled:opacity-60"
             :disabled="saving"
           >
             {{ saving ? 'Enregistrement...' : editingEntry ? 'Enregistrer' : 'Ajouter' }}

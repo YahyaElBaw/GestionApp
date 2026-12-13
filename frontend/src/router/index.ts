@@ -75,6 +75,7 @@ export const router = createRouter({
           path: 'import/history',
           name: 'import-history',
           component: ImportHistoryView,
+          meta: { requiresAdmin: true },
         },
         {
           path: 'reports',

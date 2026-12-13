@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UploadCloud } from 'lucide-vue-next';
 import { ref } from 'vue';
 import { validateJsonImportFile } from '../utils/import-file';
 
@@ -81,11 +82,11 @@ function onInputChange(event: Event): void {
   <div
     role="button"
     tabindex="0"
-    class="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-12 text-center transition"
+    class="flex cursor-pointer flex-col items-center justify-center rounded-card border-2 border-dashed px-6 py-12 text-center transition"
     :class="
       isDragging
-        ? 'border-indigo-600 bg-indigo-50/70 text-indigo-900'
-        : 'border-slate-300 bg-slate-50/70 text-slate-700 hover:border-slate-400 hover:bg-slate-100/70'
+        ? 'border-primary bg-primary-soft/60 text-primary'
+        : 'border-border-strong bg-surface-2/50 text-text hover:border-primary/60 hover:bg-surface-2'
     "
     @dragenter="onDragEnter"
     @dragover="onDragOver"
@@ -105,14 +106,14 @@ function onInputChange(event: Event): void {
     />
 
     <div
-      class="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-xl shadow-sm"
+      class="mb-3 flex h-12 w-12 items-center justify-center rounded-pill bg-surface text-primary shadow-card"
     >
-      📄
+      <UploadCloud :size="24" :stroke-width="1.75" />
     </div>
-    <p class="text-base font-semibold text-slate-900">
+    <p class="text-base font-semibold text-text">
       Glissez votre fichier JSON ici ou cliquez pour choisir
     </p>
-    <p class="mt-1 text-xs text-slate-500">
+    <p class="mt-1 text-xs text-muted">
       Format accepté : <span class="font-mono">.json</span> uniquement — taille max 5 Mo
     </p>
   </div>

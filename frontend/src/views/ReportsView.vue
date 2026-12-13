@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import dayjs from 'dayjs';
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { extractApiErrorMessage } from '../api/http';
 import {
   downloadReportPdfApi,
@@ -98,10 +98,22 @@ async function handleDownloadPdf(): Promise<void> {
   }
 }
 
+const initialized = ref(false);
+let previewTimer: ReturnType<typeof setTimeout> | null = null;
+
+watch([reportType, fromDate, toDate, categoryId, groupId], () => {
+  if (!initialized.value) return;
+  if (previewTimer) clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => {
+    void handlePreview();
+  }, 150);
+});
+
 onMounted(async () => {
   await Promise.all([categoriesStore.load(true), groupsStore.load(true)]);
   categoryId.value = categoriesStore.items[0]?.id ?? '';
   groupId.value = groupsStore.items[0]?.id ?? '';
+  initialized.value = true;
   await handlePreview();
 });
 </script>
@@ -109,24 +121,23 @@ onMounted(async () => {
 <template>
   <div class="space-y-6">
     <div>
-      <h1 class="text-2xl font-bold text-slate-900">Rapports PDF</h1>
-      <p class="mt-1 text-sm text-slate-500">
+      <h1 class="text-2xl font-bold text-text">Rapports PDF</h1>
+      <p class="mt-1 text-sm text-muted">
         Prévisualisez vos états de trésorerie par période, catégorie ou groupe, puis téléchargez le
         PDF A4 imprimable.
       </p>
     </div>
 
     <!-- Filter Form -->
-    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+    <div class="rounded-xl border border-border bg-surface p-5 shadow-card space-y-4">
       <div class="grid gap-4 sm:grid-cols-3">
         <div>
-          <label class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label class="block text-xs font-semibold uppercase tracking-wide text-muted">
             Type de rapport
           </label>
           <select
             v-model="reportType"
-            class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
-            @change="report = null"
+            class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm font-medium text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           >
             <option value="period">Rapport par période</option>
             <option value="category">Rapport par catégorie</option>
@@ -135,12 +146,12 @@ onMounted(async () => {
         </div>
 
         <div v-if="reportType === 'category'">
-          <label class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label class="block text-xs font-semibold uppercase tracking-wide text-muted">
             Catégorie
           </label>
           <select
             v-model="categoryId"
-            class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           >
             <option v-for="cat in categoriesStore.items" :key="cat.id" :value="cat.id">
               {{ cat.name }}{{ cat.isArchived ? ' (archivé)' : '' }}
@@ -149,12 +160,12 @@ onMounted(async () => {
         </div>
 
         <div v-if="reportType === 'group'">
-          <label class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label class="block text-xs font-semibold uppercase tracking-wide text-muted">
             Groupe
           </label>
           <select
             v-model="groupId"
-            class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           >
             <option v-for="grp in groupsStore.items" :key="grp.id" :value="grp.id">
               {{ grp.name }}{{ grp.isArchived ? ' (archivé)' : '' }}
@@ -163,14 +174,14 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div class="flex flex-wrap items-end justify-between gap-4 border-t border-slate-100 pt-4">
+      <div class="flex flex-wrap items-end justify-between gap-4 border-t border-border pt-4">
         <DateRangePicker v-model:from="fromDate" v-model:to="toDate" />
 
         <div class="flex items-center gap-3">
           <button
             type="button"
             :disabled="loadingPreview"
-            class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+            class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
             @click="handlePreview"
           >
             {{ loadingPreview ? 'Calcul...' : 'Prévisualiser' }}
@@ -178,7 +189,7 @@ onMounted(async () => {
           <button
             type="button"
             :disabled="downloadingPdf"
-            class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
+            class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow-card hover:bg-primary-hover disabled:opacity-60"
             @click="handleDownloadPdf"
           >
             {{ downloadingPdf ? 'Génération PDF...' : 'Télécharger PDF' }}
@@ -190,7 +201,7 @@ onMounted(async () => {
     <!-- Report Preview -->
     <div
       v-if="loadingPreview"
-      class="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500"
+      class="rounded-xl border border-border bg-surface p-10 text-center text-sm text-muted"
     >
       Génération de l'aperçu du rapport...
     </div>
@@ -202,10 +213,10 @@ onMounted(async () => {
           <MoneyText :amount="report.summary.openingBalance" colored />
         </StatCard>
         <StatCard label="Total entrées" variant="positive">
-          <MoneyText :amount="report.summary.totalEntries" class="text-emerald-700" />
+          <MoneyText :amount="report.summary.totalEntries" class="text-income" />
         </StatCard>
         <StatCard label="Total sorties" variant="negative">
-          <MoneyText :amount="report.summary.totalExtracts" class="text-rose-700" />
+          <MoneyText :amount="report.summary.totalExtracts" class="text-expense" />
         </StatCard>
         <StatCard
           label="Solde final"
@@ -217,39 +228,39 @@ onMounted(async () => {
       </div>
 
       <!-- Entries Table -->
-      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="border-b border-slate-100 px-6 py-4 font-bold text-slate-900">
+      <div class="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
+        <div class="border-b border-border px-6 py-4 font-bold text-text">
           Entrées de la période ({{ report.entries.length }})
         </div>
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+          <table class="min-w-full divide-y divide-border text-left text-sm">
+            <thead class="bg-surface-2 text-xs font-semibold uppercase text-muted">
               <tr>
                 <th class="px-6 py-3">Date</th>
                 <th class="px-6 py-3">Description</th>
                 <th class="px-6 py-3 text-right">Montant</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="divide-y divide-border">
               <tr v-if="report.entries.length === 0">
-                <td colspan="3" class="px-6 py-6 text-center text-slate-400">
+                <td colspan="3" class="px-6 py-6 text-center text-subtle">
                   Aucune entrée sur cette période.
                 </td>
               </tr>
               <tr v-for="e in report.entries" :key="e.id">
-                <td class="whitespace-nowrap px-6 py-3 font-mono text-xs text-slate-600">
+                <td class="whitespace-nowrap px-6 py-3 font-mono text-xs text-muted">
                   {{ formatDateDisplay(e.date) }}
                 </td>
-                <td class="px-6 py-3 text-slate-900">{{ e.description }}</td>
-                <td class="whitespace-nowrap px-6 py-3 text-right font-semibold text-emerald-700">
+                <td class="px-6 py-3 text-text">{{ e.description }}</td>
+                <td class="whitespace-nowrap px-6 py-3 text-right font-semibold text-income">
                   <MoneyText :amount="e.amount" />
                 </td>
               </tr>
             </tbody>
-            <tfoot class="bg-slate-50 font-bold">
+            <tfoot class="bg-surface-2 font-bold">
               <tr>
                 <td colspan="2" class="px-6 py-3">Total des entrées</td>
-                <td class="px-6 py-3 text-right text-emerald-800">
+                <td class="px-6 py-3 text-right text-income">
                   <MoneyText :amount="report.summary.totalEntries" />
                 </td>
               </tr>
@@ -259,13 +270,13 @@ onMounted(async () => {
       </div>
 
       <!-- Extracts Table -->
-      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="border-b border-slate-100 px-6 py-4 font-bold text-slate-900">
+      <div class="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
+        <div class="border-b border-border px-6 py-4 font-bold text-text">
           Sorties de la période ({{ report.extracts.length }})
         </div>
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+          <table class="min-w-full divide-y divide-border text-left text-sm">
+            <thead class="bg-surface-2 text-xs font-semibold uppercase text-muted">
               <tr>
                 <th class="px-6 py-3">Date</th>
                 <th class="px-6 py-3">Description</th>
@@ -274,28 +285,28 @@ onMounted(async () => {
                 <th class="px-6 py-3 text-right">Montant</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="divide-y divide-border">
               <tr v-if="report.extracts.length === 0">
-                <td colspan="5" class="px-6 py-6 text-center text-slate-400">
+                <td colspan="5" class="px-6 py-6 text-center text-subtle">
                   Aucune sortie sur cette période.
                 </td>
               </tr>
               <tr v-for="ex in report.extracts" :key="ex.id">
-                <td class="whitespace-nowrap px-6 py-3 font-mono text-xs text-slate-600">
+                <td class="whitespace-nowrap px-6 py-3 font-mono text-xs text-muted">
                   {{ formatDateDisplay(ex.date) }}
                 </td>
-                <td class="px-6 py-3 text-slate-900">{{ ex.description }}</td>
-                <td class="px-6 py-3 text-slate-700">{{ ex.categoryName }}</td>
-                <td class="px-6 py-3 text-slate-700">{{ ex.groupName }}</td>
-                <td class="whitespace-nowrap px-6 py-3 text-right font-semibold text-rose-700">
+                <td class="px-6 py-3 text-text">{{ ex.description }}</td>
+                <td class="px-6 py-3 text-text">{{ ex.categoryName }}</td>
+                <td class="px-6 py-3 text-text">{{ ex.groupName }}</td>
+                <td class="whitespace-nowrap px-6 py-3 text-right font-semibold text-expense">
                   <MoneyText :amount="ex.amount" />
                 </td>
               </tr>
             </tbody>
-            <tfoot class="bg-slate-50 font-bold">
+            <tfoot class="bg-surface-2 font-bold">
               <tr>
                 <td colspan="4" class="px-6 py-3">Total des sorties</td>
-                <td class="px-6 py-3 text-right text-rose-800">
+                <td class="px-6 py-3 text-right text-expense">
                   <MoneyText :amount="report.summary.totalExtracts" />
                 </td>
               </tr>
@@ -305,27 +316,27 @@ onMounted(async () => {
       </div>
 
       <!-- Category Breakdown -->
-      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="border-b border-slate-100 px-6 py-4 font-bold text-slate-900">
+      <div class="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
+        <div class="border-b border-border px-6 py-4 font-bold text-text">
           Répartition des sorties par catégorie
         </div>
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+          <table class="min-w-full divide-y divide-border text-left text-sm">
+            <thead class="bg-surface-2 text-xs font-semibold uppercase text-muted">
               <tr>
                 <th class="px-6 py-3">Catégorie</th>
                 <th class="px-6 py-3 text-right">Total</th>
                 <th class="px-6 py-3 text-right">% des sorties</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="divide-y divide-border">
               <tr v-if="report.categoryBreakdown.length === 0">
-                <td colspan="3" class="px-6 py-6 text-center text-slate-400">
+                <td colspan="3" class="px-6 py-6 text-center text-subtle">
                   Aucune sortie à répartir.
                 </td>
               </tr>
               <tr v-for="cb in report.categoryBreakdown" :key="cb.categoryId">
-                <td class="px-6 py-3 font-medium text-slate-900">
+                <td class="px-6 py-3 font-medium text-text">
                   <div class="inline-flex items-center gap-2">
                     <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: cb.color }" />
                     <span>{{ cb.categoryName }}</span>
@@ -334,7 +345,7 @@ onMounted(async () => {
                 <td class="px-6 py-3 text-right font-semibold">
                   <MoneyText :amount="cb.total" />
                 </td>
-                <td class="px-6 py-3 text-right font-mono text-xs text-slate-600">
+                <td class="px-6 py-3 text-right font-mono text-xs text-muted">
                   {{ cb.percentage.toFixed(2).replace('.', ',') }} %
                 </td>
               </tr>
@@ -348,7 +359,7 @@ onMounted(async () => {
     <div v-else-if="report?.type === 'category'" class="space-y-6">
       <div class="grid gap-4 sm:grid-cols-3">
         <StatCard :label="`Total — ${report.category.name}`" variant="negative">
-          <MoneyText :amount="report.summary.totalCategoryExtracts" class="text-rose-700" />
+          <MoneyText :amount="report.summary.totalCategoryExtracts" class="text-expense" />
         </StatCard>
         <StatCard label="Total de toutes les sorties (période)">
           <MoneyText :amount="report.summary.allPeriodExtracts" />
@@ -360,13 +371,13 @@ onMounted(async () => {
         </StatCard>
       </div>
 
-      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="border-b border-slate-100 px-6 py-4 font-bold text-slate-900">
+      <div class="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
+        <div class="border-b border-border px-6 py-4 font-bold text-text">
           Sorties de la catégorie ({{ report.extracts.length }})
         </div>
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+          <table class="min-w-full divide-y divide-border text-left text-sm">
+            <thead class="bg-surface-2 text-xs font-semibold uppercase text-muted">
               <tr>
                 <th class="px-6 py-3">Date</th>
                 <th class="px-6 py-3">Description</th>
@@ -374,19 +385,19 @@ onMounted(async () => {
                 <th class="px-6 py-3 text-right">Montant</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="divide-y divide-border">
               <tr v-if="report.extracts.length === 0">
-                <td colspan="4" class="px-6 py-6 text-center text-slate-400">
+                <td colspan="4" class="px-6 py-6 text-center text-subtle">
                   Aucune sortie pour cette catégorie.
                 </td>
               </tr>
               <tr v-for="ex in report.extracts" :key="ex.id">
-                <td class="whitespace-nowrap px-6 py-3 font-mono text-xs text-slate-600">
+                <td class="whitespace-nowrap px-6 py-3 font-mono text-xs text-muted">
                   {{ formatDateDisplay(ex.date) }}
                 </td>
-                <td class="px-6 py-3 text-slate-900">{{ ex.description }}</td>
-                <td class="px-6 py-3 text-slate-700">{{ ex.groupName }}</td>
-                <td class="whitespace-nowrap px-6 py-3 text-right font-semibold text-rose-700">
+                <td class="px-6 py-3 text-text">{{ ex.description }}</td>
+                <td class="px-6 py-3 text-text">{{ ex.groupName }}</td>
+                <td class="whitespace-nowrap px-6 py-3 text-right font-semibold text-expense">
                   <MoneyText :amount="ex.amount" />
                 </td>
               </tr>
@@ -395,22 +406,20 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="border-b border-slate-100 px-6 py-4 font-bold text-slate-900">
-          Sous-totaux par mois
-        </div>
+      <div class="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
+        <div class="border-b border-border px-6 py-4 font-bold text-text">Sous-totaux par mois</div>
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+          <table class="min-w-full divide-y divide-border text-left text-sm">
+            <thead class="bg-surface-2 text-xs font-semibold uppercase text-muted">
               <tr>
                 <th class="px-6 py-3">Mois</th>
                 <th class="px-6 py-3 text-right">Nombre</th>
                 <th class="px-6 py-3 text-right">Sous-total</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="divide-y divide-border">
               <tr v-if="report.subtotalsByMonth.length === 0">
-                <td colspan="3" class="px-6 py-6 text-center text-slate-400">
+                <td colspan="3" class="px-6 py-6 text-center text-subtle">
                   Aucun sous-total mensuel.
                 </td>
               </tr>
@@ -418,7 +427,7 @@ onMounted(async () => {
                 <td class="px-6 py-3 font-mono font-medium">
                   {{ formatMonthLabel(m.month) }}
                 </td>
-                <td class="px-6 py-3 text-right text-slate-600">{{ m.count }}</td>
+                <td class="px-6 py-3 text-right text-muted">{{ m.count }}</td>
                 <td class="px-6 py-3 text-right font-semibold">
                   <MoneyText :amount="m.total" />
                 </td>
@@ -433,7 +442,7 @@ onMounted(async () => {
     <div v-else-if="report?.type === 'group'" class="space-y-6">
       <div class="grid gap-4 sm:grid-cols-3">
         <StatCard :label="`Total — ${report.group.name}`" variant="negative">
-          <MoneyText :amount="report.summary.totalGroupExtracts" class="text-rose-700" />
+          <MoneyText :amount="report.summary.totalGroupExtracts" class="text-expense" />
         </StatCard>
         <StatCard label="Total de toutes les sorties (période)">
           <MoneyText :amount="report.summary.allPeriodExtracts" />
@@ -445,13 +454,13 @@ onMounted(async () => {
         </StatCard>
       </div>
 
-      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="border-b border-slate-100 px-6 py-4 font-bold text-slate-900">
+      <div class="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
+        <div class="border-b border-border px-6 py-4 font-bold text-text">
           Sorties du groupe ({{ report.extracts.length }})
         </div>
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+          <table class="min-w-full divide-y divide-border text-left text-sm">
+            <thead class="bg-surface-2 text-xs font-semibold uppercase text-muted">
               <tr>
                 <th class="px-6 py-3">Date</th>
                 <th class="px-6 py-3">Description</th>
@@ -459,19 +468,19 @@ onMounted(async () => {
                 <th class="px-6 py-3 text-right">Montant</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="divide-y divide-border">
               <tr v-if="report.extracts.length === 0">
-                <td colspan="4" class="px-6 py-6 text-center text-slate-400">
+                <td colspan="4" class="px-6 py-6 text-center text-subtle">
                   Aucune sortie pour ce groupe.
                 </td>
               </tr>
               <tr v-for="ex in report.extracts" :key="ex.id">
-                <td class="whitespace-nowrap px-6 py-3 font-mono text-xs text-slate-600">
+                <td class="whitespace-nowrap px-6 py-3 font-mono text-xs text-muted">
                   {{ formatDateDisplay(ex.date) }}
                 </td>
-                <td class="px-6 py-3 text-slate-900">{{ ex.description }}</td>
-                <td class="px-6 py-3 text-slate-700">{{ ex.categoryName }}</td>
-                <td class="whitespace-nowrap px-6 py-3 text-right font-semibold text-rose-700">
+                <td class="px-6 py-3 text-text">{{ ex.description }}</td>
+                <td class="px-6 py-3 text-text">{{ ex.categoryName }}</td>
+                <td class="whitespace-nowrap px-6 py-3 text-right font-semibold text-expense">
                   <MoneyText :amount="ex.amount" />
                 </td>
               </tr>
@@ -480,13 +489,13 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="border-b border-slate-100 px-6 py-4 font-bold text-slate-900">
+      <div class="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
+        <div class="border-b border-border px-6 py-4 font-bold text-text">
           Sous-totaux par catégorie
         </div>
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+          <table class="min-w-full divide-y divide-border text-left text-sm">
+            <thead class="bg-surface-2 text-xs font-semibold uppercase text-muted">
               <tr>
                 <th class="px-6 py-3">Catégorie</th>
                 <th class="px-6 py-3 text-right">Nombre</th>
@@ -494,18 +503,18 @@ onMounted(async () => {
                 <th class="px-6 py-3 text-right">Sous-total</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="divide-y divide-border">
               <tr v-if="report.subtotalsByCategory.length === 0">
-                <td colspan="4" class="px-6 py-6 text-center text-slate-400">
+                <td colspan="4" class="px-6 py-6 text-center text-subtle">
                   Aucun sous-total par catégorie.
                 </td>
               </tr>
               <tr v-for="cb in report.subtotalsByCategory" :key="cb.categoryId">
-                <td class="px-6 py-3 font-medium text-slate-900">
+                <td class="px-6 py-3 font-medium text-text">
                   {{ cb.categoryName }}
                 </td>
-                <td class="px-6 py-3 text-right text-slate-600">{{ cb.count }}</td>
-                <td class="px-6 py-3 text-right font-mono text-xs text-slate-600">
+                <td class="px-6 py-3 text-right text-muted">{{ cb.count }}</td>
+                <td class="px-6 py-3 text-right font-mono text-xs text-muted">
                   {{ cb.percentage.toFixed(2).replace('.', ',') }} %
                 </td>
                 <td class="px-6 py-3 text-right font-semibold">

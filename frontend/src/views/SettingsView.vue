@@ -78,22 +78,22 @@ async function handleLogoSelected(event: Event): Promise<void> {
 <template>
   <div class="max-w-3xl space-y-6">
     <div>
-      <h1 class="text-2xl font-bold text-slate-900">Paramètres</h1>
-      <p class="mt-1 text-sm text-slate-500">
+      <h1 class="text-2xl font-bold text-text">Paramètres</h1>
+      <p class="mt-1 text-sm text-muted">
         Informations de votre entreprise et logo affichés dans l'en-tête des rapports PDF.
       </p>
     </div>
 
     <!-- Logo Card -->
-    <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 class="text-base font-bold text-slate-900">Logo de l'entreprise</h2>
-      <p class="mt-0.5 text-xs text-slate-500">
+    <div class="rounded-xl border border-border bg-surface p-6 shadow-card">
+      <h2 class="text-base font-bold text-text">Logo de l'entreprise</h2>
+      <p class="mt-0.5 text-xs text-muted">
         Format PNG ou JPG, taille maximale 1 Mo. Utilisé dans la barre latérale et les PDF.
       </p>
 
       <div class="mt-4 flex flex-wrap items-center gap-6">
         <div
-          class="flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
+          class="flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border border-border bg-surface-2"
         >
           <img
             v-if="settingsStore.logoFullUrl"
@@ -101,11 +101,11 @@ async function handleLogoSelected(event: Event): Promise<void> {
             alt="Logo entreprise"
             class="h-full w-full object-contain p-1"
           />
-          <span v-else class="text-xs font-medium text-slate-400">Aucun logo</span>
+          <span v-else class="text-xs font-medium text-subtle">Aucun logo</span>
         </div>
 
         <label
-          class="inline-flex cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+          class="inline-flex cursor-pointer items-center rounded-lg border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text shadow-card hover:bg-surface-2"
         >
           <span>{{ uploadingLogo ? 'Téléversement...' : 'Choisir un logo (PNG/JPG)' }}</span>
           <input
@@ -121,14 +121,14 @@ async function handleLogoSelected(event: Event): Promise<void> {
 
     <!-- Company Details Form -->
     <form
-      class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4"
+      class="rounded-xl border border-border bg-surface p-6 shadow-card space-y-4"
       @submit.prevent="handleSave"
     >
-      <h2 class="text-base font-bold text-slate-900">Coordonnées &amp; Devise</h2>
+      <h2 class="text-base font-bold text-text">Coordonnées &amp; Devise</h2>
 
       <div class="grid gap-4 sm:grid-cols-2">
         <div class="sm:col-span-2">
-          <label for="set-company" class="block text-sm font-medium text-slate-700">
+          <label for="set-company" class="block text-sm font-medium text-text">
             Nom de l'entreprise
           </label>
           <input
@@ -137,42 +137,36 @@ async function handleLogoSelected(event: Event): Promise<void> {
             type="text"
             required
             maxlength="120"
-            class="mt-1 block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
         </div>
 
         <div class="sm:col-span-2">
-          <label for="set-address" class="block text-sm font-medium text-slate-700">
-            Adresse
-          </label>
+          <label for="set-address" class="block text-sm font-medium text-text"> Adresse </label>
           <input
             id="set-address"
             v-model="address"
             type="text"
             maxlength="255"
             placeholder="Ex. Avenue Habib Bourguiba, Tunis"
-            class="mt-1 block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
         </div>
 
         <div>
-          <label for="set-phone" class="block text-sm font-medium text-slate-700">
-            Téléphone
-          </label>
+          <label for="set-phone" class="block text-sm font-medium text-text"> Téléphone </label>
           <input
             id="set-phone"
             v-model="phone"
             type="text"
             maxlength="60"
             placeholder="Ex. +216 71 000 000"
-            class="mt-1 block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
         </div>
 
         <div>
-          <label for="set-currency" class="block text-sm font-medium text-slate-700">
-            Devise
-          </label>
+          <label for="set-currency" class="block text-sm font-medium text-text"> Devise </label>
           <input
             id="set-currency"
             v-model="currency"
@@ -180,7 +174,7 @@ async function handleLogoSelected(event: Event): Promise<void> {
             required
             maxlength="10"
             placeholder="TND"
-            class="mt-1 block w-full rounded-lg border border-slate-300 px-3.5 py-2 font-mono text-sm uppercase text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 font-mono text-sm uppercase text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
         </div>
       </div>
@@ -189,7 +183,7 @@ async function handleLogoSelected(event: Event): Promise<void> {
         <button
           type="submit"
           :disabled="saving"
-          class="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 disabled:opacity-60"
+          class="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-card hover:bg-primary-hover disabled:opacity-60"
         >
           {{ saving ? 'Enregistrement...' : 'Enregistrer les paramètres' }}
         </button>

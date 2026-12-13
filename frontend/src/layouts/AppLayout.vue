@@ -1,40 +1,86 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  FolderKanban,
+  History,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  Sun,
+  Tag,
+  FileText,
+  Upload,
+  Users,
+  X,
+} from 'lucide-vue-next';
+import { computed, onMounted, ref, type Component } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useSettingsStore } from '../stores/settings';
+import { useThemeStore } from '../stores/theme';
 import { useToastStore } from '../stores/toast';
 
 interface NavItem {
   label: string;
   to: string;
   adminOnly?: boolean;
-  icon: string;
+  icon: Component;
 }
 
+const SIDEBAR_COLLAPSED_KEY = 'gestion.sidebarCollapsed';
+
 const allNavItems: NavItem[] = [
-  { label: 'Tableau de bord', to: '/', icon: 'dashboard' },
-  { label: 'Entrées', to: '/entries', icon: 'entries' },
-  { label: 'Sorties', to: '/extracts', icon: 'extracts' },
-  { label: 'Catégories', to: '/categories', icon: 'categories' },
-  { label: 'Groupes', to: '/groups', icon: 'groups' },
-  { label: 'Import JSON', to: '/import', icon: 'import' },
-  { label: "Historique d'import", to: '/import/history', icon: 'history' },
-  { label: 'Rapports PDF', to: '/reports', icon: 'reports' },
-  { label: 'Utilisateurs', to: '/users', adminOnly: true, icon: 'users' },
-  { label: 'Paramètres', to: '/settings', icon: 'settings' },
+  { label: 'Tableau de bord', to: '/', icon: LayoutDashboard },
+  { label: 'Entrées', to: '/entries', icon: ArrowDownLeft },
+  { label: 'Sorties', to: '/extracts', icon: ArrowUpRight },
+  { label: 'Catégories', to: '/categories', icon: Tag },
+  { label: 'Groupes', to: '/groups', icon: FolderKanban },
+  { label: 'Import JSON', to: '/import', icon: Upload },
+  { label: "Historique d'import", to: '/import/history', adminOnly: true, icon: History },
+  { label: 'Rapports PDF', to: '/reports', icon: FileText },
+  { label: 'Utilisateurs', to: '/users', adminOnly: true, icon: Users },
+  { label: 'Paramètres', to: '/settings', icon: Settings },
 ];
 
 const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
 const settingsStore = useSettingsStore();
+const themeStore = useThemeStore();
 const toastStore = useToastStore();
+
 const sidebarOpen = ref(false);
+const collapsed = ref(false);
+
+try {
+  collapsed.value = window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true';
+} catch {
+  collapsed.value = false;
+}
+
+function toggleCollapsed(): void {
+  collapsed.value = !collapsed.value;
+  try {
+    window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(collapsed.value));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 const visibleNavItems = computed(() =>
   allNavItems.filter((item) => !item.adminOnly || authStore.user?.role === 'admin'),
 );
+
+const currentPageTitle = computed(() => {
+  if (route.path.startsWith('/groups/')) return 'Détails du groupe';
+  const match = allNavItems.find((item) => isActive(item.to));
+  return match?.label ?? settingsStore.companyName;
+});
 
 function isActive(targetPath: string): boolean {
   if (targetPath === '/groups') {
@@ -42,6 +88,15 @@ function isActive(targetPath: string): boolean {
   }
   return route.path === targetPath;
 }
+
+const userInitials = computed(() => {
+  const name = authStore.user?.name?.trim() ?? 'U';
+  const parts = name.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
+});
 
 async function handleLogout(): Promise<void> {
   await authStore.logout();
@@ -55,115 +110,176 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex min-h-screen bg-slate-50/80 text-slate-900">
+  <div class="flex min-h-screen bg-bg text-text">
     <!-- Mobile backdrop -->
-    <div
-      v-if="sidebarOpen"
-      class="fixed inset-0 z-20 bg-slate-900/40 backdrop-blur-xs lg:hidden"
-      @click="sidebarOpen = false"
-    />
+    <Transition name="fade">
+      <div
+        v-if="sidebarOpen"
+        class="fixed inset-0 z-30 bg-black/40 backdrop-blur-sm lg:hidden"
+        @click="sidebarOpen = false"
+      />
+    </Transition>
 
     <!-- Left Sidebar -->
     <aside
-      class="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-slate-200/80 bg-white transition-transform duration-200 lg:static lg:translate-x-0"
-      :class="sidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'"
+      class="fixed inset-y-0 left-0 z-40 flex flex-col border-r border-border bg-surface transition-all duration-base ease-smooth lg:static lg:translate-x-0"
+      :class="[
+        collapsed ? 'lg:w-[72px]' : 'lg:w-[248px]',
+        sidebarOpen ? 'w-[248px] translate-x-0 shadow-popover' : 'w-[248px] -translate-x-full',
+      ]"
     >
-      <div class="flex h-16 items-center gap-3 border-b border-slate-100 px-5">
-        <img
-          v-if="settingsStore.logoFullUrl"
-          :src="settingsStore.logoFullUrl"
-          alt="Logo"
-          class="h-9 w-9 rounded-xl border border-slate-100 object-contain p-0.5"
-        />
-        <div
-          v-else
-          class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 to-indigo-950 text-sm font-bold text-white shadow-sm"
+      <div
+        class="flex h-16 items-center justify-between border-b border-border px-4"
+        :class="collapsed ? 'lg:justify-center lg:px-2' : ''"
+      >
+        <div class="flex min-w-0 items-center gap-3">
+          <img
+            v-if="settingsStore.logoFullUrl"
+            :src="settingsStore.logoFullUrl"
+            alt="Logo"
+            class="h-9 w-9 shrink-0 rounded-control border border-border object-contain p-0.5"
+          />
+          <div
+            v-else
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-primary text-sm font-bold text-white shadow-card"
+          >
+            G
+          </div>
+          <div v-if="!collapsed" class="min-w-0">
+            <p class="truncate text-sm font-semibold leading-tight text-text">
+              {{ settingsStore.companyName }}
+            </p>
+            <p class="text-[11px] font-medium text-muted">Trésorerie</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="rounded-control p-1.5 text-muted hover:bg-surface-2 hover:text-text lg:hidden"
+          aria-label="Fermer le menu"
+          @click="sidebarOpen = false"
         >
-          G
-        </div>
-        <div class="min-w-0">
-          <p class="truncate text-base font-bold leading-tight text-slate-900">
-            {{ settingsStore.companyName }}
-          </p>
-          <p class="text-[11px] font-medium text-slate-400">Trésorerie</p>
-        </div>
+          <X :size="18" :stroke-width="1.75" />
+        </button>
       </div>
 
-      <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+      <nav class="flex-1 space-y-1 overflow-y-auto px-2.5 py-4" aria-label="Navigation principale">
         <RouterLink
           v-for="item in visibleNavItems"
           :key="item.to"
           :to="item.to"
-          class="group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all"
-          :class="
+          :title="collapsed ? item.label : undefined"
+          class="group flex items-center gap-3 rounded-control px-3 py-2.5 text-sm font-medium transition-colors duration-fast"
+          :class="[
+            collapsed ? 'lg:justify-center lg:px-2' : '',
             isActive(item.to)
-              ? 'bg-slate-900 text-white shadow-sm'
-              : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
-          "
+              ? 'bg-primary-soft text-primary'
+              : 'text-muted hover:bg-surface-2 hover:text-text',
+          ]"
           @click="sidebarOpen = false"
         >
-          <span
-            class="h-1.5 w-1.5 rounded-full transition-all"
-            :class="
-              isActive(item.to)
-                ? 'bg-indigo-400 scale-125'
-                : 'bg-slate-300 group-hover:bg-slate-500'
-            "
+          <component
+            :is="item.icon"
+            :size="20"
+            :stroke-width="1.75"
+            class="shrink-0"
+            :class="isActive(item.to) ? 'text-primary' : 'text-muted group-hover:text-text'"
           />
-          <span>{{ item.label }}</span>
+          <span v-if="!collapsed" class="truncate">{{ item.label }}</span>
         </RouterLink>
       </nav>
 
-      <div class="border-t border-slate-100 bg-slate-50/50 p-4">
-        <div class="mb-3 truncate">
-          <div class="flex items-center justify-between gap-2">
-            <p class="truncate text-sm font-semibold text-slate-900">
-              {{ authStore.user?.name ?? 'Utilisateur' }}
-            </p>
-            <span
-              class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-              :class="
-                authStore.user?.role === 'admin'
-                  ? 'bg-indigo-100 text-indigo-800'
-                  : 'bg-slate-200 text-slate-700'
-              "
-            >
-              {{ authStore.user?.role === 'admin' ? 'Admin' : 'Utilisateur' }}
-            </span>
+      <div class="border-t border-border bg-surface-2/50 p-3">
+        <div class="mb-2.5 flex items-center gap-2.5" :class="collapsed ? 'lg:justify-center' : ''">
+          <div
+            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-primary-soft text-xs font-semibold text-primary"
+          >
+            {{ userInitials }}
           </div>
-          <p class="truncate text-xs text-slate-500">
-            {{ authStore.user?.email ?? '' }}
-          </p>
+          <div v-if="!collapsed" class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-1.5">
+              <p class="truncate text-xs font-semibold text-text">
+                {{ authStore.user?.name ?? 'Utilisateur' }}
+              </p>
+              <span
+                class="shrink-0 rounded-pill px-2 py-0.5 text-[10px] font-medium"
+                :class="
+                  authStore.user?.role === 'admin'
+                    ? 'bg-primary-soft text-primary'
+                    : 'bg-surface-2 text-muted'
+                "
+              >
+                {{ authStore.user?.role === 'admin' ? 'Admin' : 'Utilisateur' }}
+              </span>
+            </div>
+            <p class="truncate text-[11px] text-muted">
+              {{ authStore.user?.email ?? '' }}
+            </p>
+          </div>
         </div>
         <button
           type="button"
-          class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+          :title="collapsed ? 'Déconnexion' : undefined"
+          class="flex w-full items-center justify-center gap-2 rounded-control border border-border bg-surface px-3 py-2 text-xs font-medium text-text shadow-card hover:border-expense/40 hover:bg-expense-soft hover:text-expense"
           :disabled="authStore.loading"
           @click="handleLogout"
         >
-          Déconnexion
+          <LogOut :size="15" :stroke-width="1.75" />
+          <span v-if="!collapsed">Déconnexion</span>
         </button>
       </div>
     </aside>
 
     <!-- Main Content Area -->
     <div class="flex min-w-0 flex-1 flex-col">
-      <!-- Mobile Header -->
+      <!-- Sticky Topbar -->
       <header
-        class="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md lg:hidden"
+        class="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-surface/90 px-4 backdrop-blur-md sm:px-6"
       >
-        <button
-          type="button"
-          class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
-          @click="sidebarOpen = !sidebarOpen"
-        >
-          Menu
-        </button>
-        <span class="text-base font-bold text-slate-900">{{ settingsStore.companyName }}</span>
+        <div class="flex items-center gap-3">
+          <button
+            type="button"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-control border border-border bg-surface text-text hover:bg-surface-2 lg:hidden"
+            aria-label="Ouvrir le menu"
+            @click="sidebarOpen = !sidebarOpen"
+          >
+            <Menu :size="18" :stroke-width="1.75" />
+          </button>
+
+          <button
+            type="button"
+            class="hidden h-9 w-9 items-center justify-center rounded-control border border-border bg-surface text-muted hover:bg-surface-2 hover:text-text lg:inline-flex"
+            :aria-label="collapsed ? 'Déplier la barre latérale' : 'Réduire la barre latérale'"
+            @click="toggleCollapsed"
+          >
+            <PanelLeftOpen v-if="collapsed" :size="18" :stroke-width="1.75" />
+            <PanelLeftClose v-else :size="18" :stroke-width="1.75" />
+          </button>
+
+          <h2 class="text-base font-semibold tracking-tight text-text">
+            {{ currentPageTitle }}
+          </h2>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-control border border-border bg-surface text-muted hover:bg-surface-2 hover:text-text"
+            :aria-label="themeStore.isDark ? 'Passer au thème clair' : 'Passer au thème sombre'"
+            @click="themeStore.toggle"
+          >
+            <Sun v-if="themeStore.isDark" :size="18" :stroke-width="1.75" />
+            <Moon v-else :size="18" :stroke-width="1.75" />
+          </button>
+        </div>
       </header>
 
-      <main class="mx-auto w-full max-w-7xl flex-1 p-5 sm:p-6 lg:p-8">
-        <RouterView />
+      <main class="mx-auto w-full max-w-[1360px] flex-1 p-4 sm:p-6">
+        <RouterView v-slot="{ Component: routeComponent }">
+          <Transition name="page" mode="out-in">
+            <component :is="routeComponent" />
+          </Transition>
+        </RouterView>
       </main>
     </div>
   </div>

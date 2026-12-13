@@ -19,12 +19,12 @@ const displayedRows = computed(() =>
 
 function rowStatusClasses(row: ImportPreviewRow): string {
   if (row.errors.length > 0) {
-    return 'bg-rose-50 text-rose-900';
+    return 'bg-expense-soft text-rose-900';
   }
   if (row.isDuplicate) {
-    return 'bg-slate-100 text-slate-500';
+    return 'bg-surface-2 text-muted';
   }
-  return 'bg-emerald-50/50 text-slate-900';
+  return 'bg-income-soft/50 text-text';
 }
 
 function safeDateDisplay(iso: string | null): string {
@@ -38,16 +38,16 @@ function safeDateDisplay(iso: string | null): string {
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+  <div class="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
     <!-- Tabs -->
-    <div class="flex border-b border-slate-200 bg-slate-50 px-4 pt-3 gap-2">
+    <div class="flex border-b border-border bg-surface-2 px-4 pt-3 gap-2">
       <button
         type="button"
         class="rounded-t-lg px-4 py-2 text-sm font-semibold transition"
         :class="
           activeTab === 'entry'
-            ? 'border border-b-0 border-slate-200 bg-white text-emerald-700'
-            : 'text-slate-600 hover:text-slate-900'
+            ? 'border border-b-0 border-border bg-surface text-income'
+            : 'text-muted hover:text-text'
         "
         @click="activeTab = 'entry'"
       >
@@ -58,8 +58,8 @@ function safeDateDisplay(iso: string | null): string {
         class="rounded-t-lg px-4 py-2 text-sm font-semibold transition"
         :class="
           activeTab === 'extract'
-            ? 'border border-b-0 border-slate-200 bg-white text-rose-700'
-            : 'text-slate-600 hover:text-slate-900'
+            ? 'border border-b-0 border-border bg-surface text-expense'
+            : 'text-muted hover:text-text'
         "
         @click="activeTab = 'extract'"
       >
@@ -67,14 +67,14 @@ function safeDateDisplay(iso: string | null): string {
       </button>
     </div>
 
-    <div v-if="displayedRows.length === 0" class="p-8 text-center text-sm text-slate-400">
+    <div v-if="displayedRows.length === 0" class="p-8 text-center text-sm text-subtle">
       Aucune ligne dans cet onglet.
     </div>
 
     <div v-else class="overflow-x-auto max-h-[460px] overflow-y-auto">
-      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+      <table class="min-w-full divide-y divide-border text-left text-sm">
         <thead
-          class="sticky top-0 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"
+          class="sticky top-0 bg-surface-2 text-xs font-semibold uppercase tracking-wide text-muted"
         >
           <tr>
             <th class="px-4 py-3">#</th>
@@ -86,33 +86,33 @@ function safeDateDisplay(iso: string | null): string {
             <th class="px-4 py-3 text-right">Montant</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100">
+        <tbody class="divide-y divide-border">
           <tr
             v-for="row in displayedRows"
             :key="row.index"
             :class="rowStatusClasses(row)"
             :title="row.errors.join(' | ')"
           >
-            <td class="px-4 py-3 font-mono text-xs text-slate-500">
+            <td class="px-4 py-3 font-mono text-xs text-muted">
               {{ row.index + 1 }}
             </td>
             <td class="px-4 py-3 whitespace-nowrap">
               <span
                 v-if="row.errors.length > 0"
-                class="inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-800"
+                class="inline-flex items-center rounded-full bg-expense-soft px-2.5 py-0.5 text-xs font-semibold text-expense"
                 :title="row.errors.join(' | ')"
               >
                 Erreur : {{ row.errors[0] }}
               </span>
               <span
                 v-else-if="row.isDuplicate"
-                class="inline-flex items-center rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700"
+                class="inline-flex items-center rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-text"
               >
                 Doublon
               </span>
               <span
                 v-else
-                class="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800"
+                class="inline-flex items-center rounded-full bg-income-soft px-2.5 py-0.5 text-xs font-semibold text-income"
               >
                 Prêt
               </span>
@@ -124,7 +124,7 @@ function safeDateDisplay(iso: string | null): string {
               <span>{{ row.normalized.description }}</span>
               <span
                 v-if="row.warnings.length > 0"
-                class="ml-2 text-xs text-amber-700"
+                class="ml-2 text-xs text-warning"
                 :title="row.warnings.join(' | ')"
               >
                 ({{ row.warnings[0] }})
@@ -134,31 +134,27 @@ function safeDateDisplay(iso: string | null): string {
               <span
                 v-if="row.normalized.categoryName"
                 :class="
-                  row.normalized.matchedCategoryId
-                    ? 'text-slate-700'
-                    : 'font-semibold text-amber-700'
+                  row.normalized.matchedCategoryId ? 'text-text' : 'font-semibold text-warning'
                 "
               >
                 {{ row.normalized.categoryName }}
                 <template v-if="!row.normalized.matchedCategoryId"> (inconnue) </template>
               </span>
-              <span v-else class="italic text-slate-400">Défaut</span>
+              <span v-else class="italic text-subtle">Défaut</span>
             </td>
             <td v-if="activeTab === 'extract'" class="px-4 py-3 text-xs">
               <span
                 v-if="row.normalized.groupName"
-                :class="
-                  row.normalized.matchedGroupId ? 'text-slate-700' : 'font-semibold text-amber-700'
-                "
+                :class="row.normalized.matchedGroupId ? 'text-text' : 'font-semibold text-warning'"
               >
                 {{ row.normalized.groupName }}
                 <template v-if="!row.normalized.matchedGroupId"> (inconnu) </template>
               </span>
-              <span v-else class="italic text-slate-400">Défaut</span>
+              <span v-else class="italic text-subtle">Défaut</span>
             </td>
             <td class="whitespace-nowrap px-4 py-3 text-right font-semibold">
               <MoneyText v-if="row.normalized.amount" :amount="row.normalized.amount" />
-              <span v-else class="text-rose-600">—</span>
+              <span v-else class="text-expense">—</span>
             </td>
           </tr>
         </tbody>

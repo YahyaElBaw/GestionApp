@@ -1,0 +1,143 @@
+:root {
+  --bg: 248 250 252;
+  --surface: 255 255 255;
+  --surface-2: 241 245 249;
+  --border: 226 232 240;
+  --border-strong: 203 213 225;
+
+  --text: 15 23 42;
+  --muted: 100 116 139;
+  --subtle: 148 163 184;
+
+  --primary: 79 70 229;
+  --primary-hover: 67 56 202;
+  --primary-soft: 238 242 255;
+
+  --income: 5 150 105;
+  --income-soft: 209 250 229;
+  --expense: 225 29 72;
+  --expense-soft: 255 228 230;
+  --warning: 217 119 6;
+  --warning-soft: 254 243 199;
+  --info: 37 99 235;
+  --info-soft: 219 234 254;
+}
+
+.dark {
+  --bg: 11 18 32;
+  --surface: 17 24 39;
+  --surface-2: 30 41 59;
+  --border: 31 41 55;
+  --border-strong: 51 65 85;
+
+  --text: 241 245 249;
+  --muted: 148 163 184;
+  --subtle: 100 116 139;
+
+  --primary: 99 102 241;
+  --primary-hover: 129 140 248;
+  --primary-soft: 30 27 75;
+
+  --income: 52 211 153;
+  --income-soft: 6 78 59;
+  --expense: 251 113 133;
+  --expense-soft: 76 5 25;
+  --warning: 251 191 36;
+  --warning-soft: 69 26 3;
+  --info: 96 165 250;
+  --info-soft: 23 37 84;
+}
+
+/* Fade (modal backdrop, empty states) */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+/* Scale-in (Modal & ConfirmDialog panels) */
+.scale-in-enter-active {
+  transition:
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.scale-in-leave-active {
+  transition:
+    opacity 140ms ease-in,
+    transform 140ms ease-in;
+}
+.scale-in-enter-from,
+.scale-in-leave-to {
+  opacity: 0;
+  transform: scale(0.96) translateY(4px);
+}
+
+/* Slide-right (mobile drawer) */
+.slide-right-enter-active,
+.slide-right-leave-active {
+  transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.slide-right-enter-from,
+.slide-right-leave-to {
+  transform: translateX(-100%);
+}
+
+/* Slide-up (Toasts via TransitionGroup) */
+.slide-up-enter-active,
+.slide-up-leave-active {
+  transition: all 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.slide-up-enter-from {
+  opacity: 0;
+  transform: translateY(10px) scale(0.98);
+}
+.slide-up-leave-to {
+  opacity: 0;
+  transform: translateX(16px);
+}
+.slide-up-move {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Page transition (RouterView) */
+.page-enter-active {
+  transition:
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.page-leave-active {
+  transition: opacity 100ms ease-in;
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.page-leave-to {
+  opacity: 0;
+}
+
+/* List rows (TransitionGroup for newly added / removed entries & extracts) */
+.list-enter-active,
+.list-leave-active {
+  transition: all 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.list-enter-from {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+.list-leave-to {
+  opacity: 0;
+  transform: translateX(12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

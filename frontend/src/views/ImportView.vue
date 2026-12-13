@@ -16,12 +16,14 @@ import MappingPanel from '../components/MappingPanel.vue';
 import MoneyInput from '../components/MoneyInput.vue';
 import MoneyText from '../components/MoneyText.vue';
 import StatCard from '../components/StatCard.vue';
+import { useAuthStore } from '../stores/auth';
 import { useCategoriesStore } from '../stores/categories';
 import { useGroupsStore } from '../stores/groups';
 import { useToastStore } from '../stores/toast';
 import { todayIsoDate } from '../utils/date';
 import { parseJsonTextWithPosition } from '../utils/import-file';
 
+const authStore = useAuthStore();
 const categoriesStore = useCategoriesStore();
 const groupsStore = useGroupsStore();
 const toastStore = useToastStore();
@@ -196,8 +198,8 @@ onMounted(async () => {
   <div class="space-y-6">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Import JSON</h1>
-        <p class="mt-1 text-sm text-slate-500">
+        <h1 class="text-2xl font-bold text-text">Import JSON</h1>
+        <p class="mt-1 text-sm text-muted">
           Importez vos recettes (entrées) et dépenses (regroupées dans un Groupe de sorties) avec
           prévisualisation et annulation possible.
         </p>
@@ -205,14 +207,15 @@ onMounted(async () => {
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          class="rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-xs font-semibold text-text hover:bg-surface-2"
           @click="handleDownloadSample"
         >
           Télécharger un exemple
         </button>
         <RouterLink
+          v-if="authStore.user?.role === 'admin'"
           to="/import/history"
-          class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          class="rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-xs font-semibold text-text hover:bg-surface-2"
         >
           Historique d'import
         </RouterLink>
@@ -222,10 +225,10 @@ onMounted(async () => {
     <!-- Step 1: Drop Zone & Source -->
     <div
       v-if="!commitResult"
-      class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4"
+      class="rounded-xl border border-border bg-surface p-6 shadow-card space-y-4"
     >
       <div class="max-w-md">
-        <label for="import-source" class="block text-sm font-medium text-slate-700">
+        <label for="import-source" class="block text-sm font-medium text-text">
           Source (optionnel)
         </label>
         <input
@@ -234,7 +237,7 @@ onMounted(async () => {
           type="text"
           maxlength="120"
           placeholder="Ex. App recettes bureau"
-          class="mt-1 block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+          class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
         />
       </div>
 
@@ -246,13 +249,13 @@ onMounted(async () => {
 
       <div
         v-if="jsonError"
-        class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        class="rounded-lg border border-expense/30 bg-expense-soft px-4 py-3 text-sm text-expense"
         role="alert"
       >
         {{ jsonError }}
       </div>
 
-      <div v-if="previewing" class="text-sm text-slate-600">
+      <div v-if="previewing" class="text-sm text-muted">
         Analyse du fichier « {{ selectedFileName }} » en cours...
       </div>
     </div>
@@ -275,7 +278,7 @@ onMounted(async () => {
             <span>{{ batch.stats.entries }}</span>
             <MoneyText
               :amount="batch.stats.totalEntriesAmount"
-              class="mt-1 text-sm font-semibold text-emerald-700"
+              class="mt-1 text-sm font-semibold text-income"
             />
           </div>
         </StatCard>
@@ -284,17 +287,17 @@ onMounted(async () => {
             <span>{{ batch.stats.extracts }}</span>
             <MoneyText
               :amount="batch.stats.totalExtractsAmount"
-              class="mt-1 text-sm font-semibold text-rose-700"
+              class="mt-1 text-sm font-semibold text-expense"
             />
           </div>
         </StatCard>
         <StatCard label="Lignes en erreur">
-          <span :class="batch.stats.errors > 0 ? 'text-rose-700' : 'text-slate-900'">
+          <span :class="batch.stats.errors > 0 ? 'text-expense' : 'text-text'">
             {{ batch.stats.errors }}
           </span>
         </StatCard>
         <StatCard label="Doublons détectés">
-          <span :class="batch.stats.duplicates > 0 ? 'text-amber-700' : 'text-slate-900'">
+          <span :class="batch.stats.duplicates > 0 ? 'text-warning' : 'text-text'">
             {{ batch.stats.duplicates }}
           </span>
         </StatCard>
@@ -303,18 +306,18 @@ onMounted(async () => {
       <!-- Group Assignment for Imported Dépenses -->
       <div
         v-if="batch.stats.extracts > 0"
-        class="rounded-xl border border-indigo-200 bg-indigo-50/50 p-5 space-y-4"
+        class="rounded-xl border border-primary/30 bg-primary-soft/50 p-5 space-y-4"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-base font-bold text-slate-900">Groupe des dépenses importées</h2>
-            <p class="mt-0.5 text-xs text-slate-600">
+            <h2 class="text-base font-bold text-text">Groupe des dépenses importées</h2>
+            <p class="mt-0.5 text-xs text-muted">
               Toutes les sorties de ce fichier JSON seront regroupées dans ce Groupe.
             </p>
           </div>
           <span
             v-if="groupMode === 'create' && batch.suggestedGroupRef"
-            class="rounded-md border border-indigo-200 bg-white px-2.5 py-1 font-mono text-xs font-bold text-indigo-800"
+            class="rounded-md border border-primary/30 bg-surface px-2.5 py-1 font-mono text-xs font-bold text-primary"
           >
             Réf. auto : {{ batch.suggestedGroupRef }}
           </span>
@@ -336,29 +339,27 @@ onMounted(async () => {
 
         <div v-if="groupMode === 'create'" class="grid gap-4 sm:grid-cols-3">
           <div class="sm:col-span-2">
-            <label class="block text-xs font-semibold uppercase text-slate-600">
-              Nom du groupe
-            </label>
+            <label class="block text-xs font-semibold uppercase text-muted"> Nom du groupe </label>
             <input
               v-model="groupName"
               type="text"
               maxlength="120"
               placeholder="Dépenses décembre 2026"
-              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm"
             />
           </div>
           <div>
-            <label class="block text-xs font-semibold uppercase text-slate-600">
+            <label class="block text-xs font-semibold uppercase text-muted">
               Date de création
             </label>
             <input
               v-model="groupCreatedDate"
               type="date"
-              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm"
             />
           </div>
           <div class="sm:col-span-2">
-            <label class="block text-xs font-semibold uppercase text-slate-600">
+            <label class="block text-xs font-semibold uppercase text-muted">
               Description du groupe (optionnel)
             </label>
             <input
@@ -366,11 +367,11 @@ onMounted(async () => {
               type="text"
               maxlength="500"
               placeholder="Ex. Import mensuel depuis application externe"
-              class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm"
             />
           </div>
           <div>
-            <label class="block text-xs font-semibold uppercase text-slate-600">
+            <label class="block text-xs font-semibold uppercase text-muted">
               Montant alloué au groupe
             </label>
             <div class="mt-1">
@@ -380,12 +381,12 @@ onMounted(async () => {
         </div>
 
         <div v-else class="max-w-md">
-          <label class="block text-xs font-semibold uppercase text-slate-600">
+          <label class="block text-xs font-semibold uppercase text-muted">
             Groupe actif cible
           </label>
           <select
             v-model="targetGroupId"
-            class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm"
           >
             <option v-for="grp in groupsStore.activeItems" :key="grp.id" :value="grp.id">
               {{ grp.ref }} — {{ grp.name }}
@@ -395,12 +396,12 @@ onMounted(async () => {
 
         <label
           v-if="batch.stats.entries > 0"
-          class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer"
+          class="inline-flex items-center gap-2 text-xs font-medium text-text cursor-pointer"
         >
           <input
             v-model="includeEntriesInGroup"
             type="checkbox"
-            class="h-4 w-4 rounded border-slate-300 text-indigo-600"
+            class="h-4 w-4 rounded border-border-strong text-primary"
           />
           <span>Associer également les recettes (entrées) à ce groupe</span>
         </label>
@@ -409,19 +410,19 @@ onMounted(async () => {
       <!-- Unknown Categories Panel -->
       <div
         v-if="batch.unknownCategories.length > 0"
-        class="rounded-xl border border-amber-200 bg-amber-50/60 p-5 space-y-3"
+        class="rounded-xl border border-warning/30 bg-warning-soft/60 p-5 space-y-3"
       >
-        <h2 class="text-base font-bold text-slate-900">Catégories inconnues</h2>
+        <h2 class="text-base font-bold text-text">Catégories inconnues</h2>
         <div
           v-for="catName in batch.unknownCategories"
           :key="catName"
-          class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-white px-4 py-2.5 text-sm"
+          class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-surface px-4 py-2.5 text-sm"
         >
-          <span class="font-medium text-slate-900">{{ catName }}</span>
+          <span class="font-medium text-text">{{ catName }}</span>
           <div class="flex items-center gap-2">
             <select
               v-model="categoryResolution[catName].action"
-              class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+              class="rounded-lg border border-border-strong bg-surface px-3 py-1.5 text-xs"
             >
               <option value="create">Créer « {{ catName }} »</option>
               <option value="map">Associer à une catégorie existante</option>
@@ -429,7 +430,7 @@ onMounted(async () => {
             <select
               v-if="categoryResolution[catName].action === 'map'"
               v-model="categoryResolution[catName].targetId"
-              class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+              class="rounded-lg border border-border-strong bg-surface px-3 py-1.5 text-xs"
             >
               <option
                 v-for="existing in categoriesStore.activeItems"
@@ -447,14 +448,14 @@ onMounted(async () => {
       <ImportPreviewTable :rows="batch.rows ?? []" />
 
       <!-- Commit Options & Actions -->
-      <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+      <div class="rounded-xl border border-border bg-surface p-5 shadow-card space-y-4">
         <div class="max-w-md">
-          <label class="block text-xs font-semibold uppercase text-slate-600">
+          <label class="block text-xs font-semibold uppercase text-muted">
             Catégorie par défaut (dépenses sans catégorie)
           </label>
           <select
             v-model="defaultCategoryId"
-            class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm"
           >
             <option v-for="cat in categoriesStore.activeItems" :key="cat.id" :value="cat.id">
               {{ cat.name }}
@@ -462,15 +463,13 @@ onMounted(async () => {
           </select>
         </div>
 
-        <div
-          class="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4"
-        >
-          <div class="flex flex-wrap items-center gap-6 text-sm text-slate-700">
+        <div class="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
+          <div class="flex flex-wrap items-center gap-6 text-sm text-text">
             <label class="inline-flex items-center gap-2 cursor-pointer">
               <input
                 v-model="skipErrors"
                 type="checkbox"
-                class="h-4 w-4 rounded border-slate-300 text-slate-900"
+                class="h-4 w-4 rounded border-border-strong text-text"
               />
               <span>Ignorer les lignes en erreur</span>
             </label>
@@ -478,7 +477,7 @@ onMounted(async () => {
               <input
                 v-model="skipDuplicates"
                 type="checkbox"
-                class="h-4 w-4 rounded border-slate-300 text-slate-900"
+                class="h-4 w-4 rounded border-border-strong text-text"
               />
               <span>Ignorer les doublons</span>
             </label>
@@ -487,7 +486,7 @@ onMounted(async () => {
           <div class="flex items-center gap-3">
             <button
               type="button"
-              class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              class="rounded-lg border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-2"
               @click="resetWizard"
             >
               Annuler
@@ -495,7 +494,7 @@ onMounted(async () => {
             <button
               type="button"
               :disabled="committing || (batch.stats.errors > 0 && !skipErrors)"
-              class="rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+              class="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
               @click="handleCommit"
             >
               {{ committing ? 'Importation...' : 'Confirmer et importer' }}
@@ -508,10 +507,10 @@ onMounted(async () => {
     <!-- Step 6: Commit Success -->
     <div
       v-if="commitResult"
-      class="rounded-xl border border-emerald-200 bg-emerald-50 p-6 shadow-sm space-y-4"
+      class="rounded-xl border border-income/30 bg-income-soft p-6 shadow-card space-y-4"
     >
       <h2 class="text-lg font-bold text-emerald-900">Importation réussie !</h2>
-      <p class="text-sm text-emerald-800">
+      <p class="text-sm text-income">
         <strong>{{ commitResult.importedEntries }}</strong> entrée(s) et
         <strong>{{ commitResult.importedExtracts }}</strong> sortie(s) ont été ajoutées dans la base
         de données.
@@ -520,7 +519,7 @@ onMounted(async () => {
         <RouterLink
           v-if="commitResult.groupId"
           to="/groups"
-          class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+          class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover"
         >
           Voir le groupe de dépenses
         </RouterLink>
@@ -532,13 +531,13 @@ onMounted(async () => {
         </RouterLink>
         <RouterLink
           :to="{ path: '/extracts', query: { importBatchId: commitResult.batchId } }"
-          class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+          class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover"
         >
           Voir les sorties importées
         </RouterLink>
         <button
           type="button"
-          class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          class="rounded-lg border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-2"
           @click="resetWizard"
         >
           Nouvel import

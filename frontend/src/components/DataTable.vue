@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { computed } from 'vue';
 
 const props = withDefaults(
@@ -30,16 +31,18 @@ const totalPages = computed(() => Math.max(1, Math.ceil(props.total / Math.max(1
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+  <div class="overflow-hidden rounded-card border border-border bg-surface shadow-card">
     <div
       v-if="loading"
-      class="flex flex-col items-center justify-center gap-2 p-12 text-sm text-slate-500"
+      class="flex flex-col items-center justify-center gap-2 p-12 text-sm text-muted"
     >
-      <div class="h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900" />
+      <div
+        class="h-6 w-6 animate-spin rounded-full border-2 border-border-strong border-t-primary"
+      />
       <span>Chargement en cours...</span>
     </div>
 
-    <div v-else-if="empty" class="p-12 text-center text-sm text-slate-500">
+    <div v-else-if="empty" class="p-12 text-center text-sm text-muted">
       {{ emptyMessage }}
     </div>
 
@@ -49,28 +52,31 @@ const totalPages = computed(() => Math.max(1, Math.ceil(props.total / Math.max(1
 
     <div
       v-if="paginated && !loading && total > 0"
-      class="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-3.5 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between"
+      class="flex flex-col gap-2 border-t border-border bg-surface-2/60 px-6 py-3.5 text-xs text-muted sm:flex-row sm:items-center sm:justify-between"
     >
       <span>
-        Page <strong>{{ page }}</strong> sur <strong>{{ totalPages }}</strong> — Total :
-        <strong>{{ total }}</strong> ligne{{ total > 1 ? 's' : '' }}
+        Page <strong class="text-text">{{ page }}</strong> sur
+        <strong class="text-text">{{ totalPages }}</strong> — Total :
+        <strong class="text-text">{{ total }}</strong> ligne{{ total > 1 ? 's' : '' }}
       </span>
       <div class="flex items-center gap-2">
         <button
           type="button"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          class="inline-flex items-center gap-1 rounded-control border border-border-strong bg-surface px-3 py-1.5 font-medium text-text shadow-card hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
           :disabled="page <= 1"
           @click="emit('page-change', page - 1)"
         >
+          <ChevronLeft :size="14" :stroke-width="1.75" />
           Précédent
         </button>
         <button
           type="button"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          class="inline-flex items-center gap-1 rounded-control border border-border-strong bg-surface px-3 py-1.5 font-medium text-text shadow-card hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
           :disabled="page >= totalPages"
           @click="emit('page-change', page + 1)"
         >
           Suivant
+          <ChevronRight :size="14" :stroke-width="1.75" />
         </button>
       </div>
     </div>

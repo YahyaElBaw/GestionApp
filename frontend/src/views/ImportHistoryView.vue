@@ -46,11 +46,11 @@ function statusBadge(status: ImportBatchItem['status']): {
 } {
   switch (status) {
     case 'committed':
-      return { label: 'Importé', classes: 'bg-emerald-100 text-emerald-800' };
+      return { label: 'Importé', classes: 'bg-income-soft text-income' };
     case 'rolled_back':
-      return { label: 'Annulé', classes: 'bg-slate-200 text-slate-700' };
+      return { label: 'Annulé', classes: 'bg-slate-200 text-text' };
     default:
-      return { label: status, classes: 'bg-amber-100 text-amber-800' };
+      return { label: status, classes: 'bg-warning-soft text-warning' };
   }
 }
 
@@ -96,14 +96,14 @@ onMounted(() => {
   <div class="space-y-6">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Historique d'import</h1>
-        <p class="mt-1 text-sm text-slate-500">
+        <h1 class="text-2xl font-bold text-text">Historique d'import</h1>
+        <p class="mt-1 text-sm text-muted">
           Consultez les lots importés et annulez un import complet si nécessaire (règle R12).
         </p>
       </div>
       <RouterLink
         to="/import"
-        class="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+        class="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover"
       >
         + Nouvel import JSON
       </RouterLink>
@@ -114,8 +114,8 @@ onMounted(() => {
       :empty="items.length === 0"
       empty-message="Aucun import validé pour le moment."
     >
-      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <table class="min-w-full divide-y divide-border text-left text-sm">
+        <thead class="bg-surface-2 text-xs font-semibold uppercase tracking-wide text-muted">
           <tr>
             <th class="px-6 py-3.5">Date</th>
             <th class="px-6 py-3.5">Fichier</th>
@@ -125,18 +125,18 @@ onMounted(() => {
             <th class="px-6 py-3.5 text-right">Actions</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100 bg-white">
+        <tbody class="divide-y divide-border bg-surface">
           <tr v-for="batch in items" :key="batch.id">
-            <td class="whitespace-nowrap px-6 py-4 font-mono text-xs text-slate-600">
+            <td class="whitespace-nowrap px-6 py-4 font-mono text-xs text-muted">
               {{ batch.createdAt ? formatDateDisplay(batch.createdAt) : '—' }}
             </td>
-            <td class="px-6 py-4 font-medium text-slate-900">
+            <td class="px-6 py-4 font-medium text-text">
               {{ batch.fileName }}
             </td>
-            <td class="px-6 py-4 text-slate-600">
+            <td class="px-6 py-4 text-muted">
               {{ batch.sourceLabel || '—' }}
             </td>
-            <td class="px-6 py-4 text-slate-700">
+            <td class="px-6 py-4 text-text">
               {{ batch.stats.imported }} ({{ batch.stats.entries }} E /
               {{ batch.stats.extracts }} S)
             </td>
@@ -152,12 +152,12 @@ onMounted(() => {
               <button
                 v-if="batch.status === 'committed'"
                 type="button"
-                class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                class="rounded-lg border border-expense/30 px-3 py-1.5 text-xs font-semibold text-expense hover:bg-expense-soft"
                 @click="rollbackTarget = batch"
               >
                 Annuler l'import
               </button>
-              <span v-else class="text-xs text-slate-400">Annulé</span>
+              <span v-else class="text-xs text-subtle">Annulé</span>
             </td>
           </tr>
         </tbody>
@@ -186,14 +186,14 @@ onMounted(() => {
       @close="forceBatchId = null"
     >
       <div class="space-y-4">
-        <p class="text-sm text-slate-600">
+        <p class="text-sm text-muted">
           Les lignes suivantes ont été modifiées manuellement après leur importation. Voulez-vous
           tout de même forcer l'annulation complète ?
         </p>
 
-        <div class="max-h-52 overflow-y-auto rounded-lg border border-slate-200">
-          <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
-            <thead class="bg-slate-50 font-semibold text-slate-500">
+        <div class="max-h-52 overflow-y-auto rounded-lg border border-border">
+          <table class="min-w-full divide-y divide-border text-left text-xs">
+            <thead class="bg-surface-2 font-semibold text-muted">
               <tr>
                 <th class="px-3 py-2">Type</th>
                 <th class="px-3 py-2">Date</th>
@@ -201,7 +201,7 @@ onMounted(() => {
                 <th class="px-3 py-2 text-right">Montant</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="divide-y divide-border">
               <tr v-for="r in editedRows" :key="r.id">
                 <td class="px-3 py-2">
                   {{ r.kind === 'entry' ? 'Entrée' : 'Sortie' }}
@@ -219,7 +219,7 @@ onMounted(() => {
         <div class="flex justify-end gap-3">
           <button
             type="button"
-            class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            class="rounded-lg border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-2"
             :disabled="rollingBack"
             @click="forceBatchId = null"
           >
@@ -227,7 +227,7 @@ onMounted(() => {
           </button>
           <button
             type="button"
-            class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+            class="rounded-lg bg-expense px-4 py-2 text-sm font-semibold text-white hover:bg-expense/90 disabled:opacity-60"
             :disabled="rollingBack"
             @click="handleRollback(true)"
           >

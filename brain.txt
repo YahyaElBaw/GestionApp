@@ -49,7 +49,7 @@ Backend:
 Frontend:
 - Vue 3 (<script setup>, Composition API) + TypeScript
 - Vue Router, Pinia (stores), Axios (withCredentials: true)
-- UI: Tailwind CSS (+ headless components written in-house)
+- UI: Tailwind CSS (darkMode: 'class', semantic RGB tokens in theme.css) + @fontsource-variable/inter + lucide-vue-next + headless components written in-house
 - Charts: Chart.js + vue-chartjs
 - Dates: dayjs
 - Drag & drop: native HTML5 drag events (no library)
