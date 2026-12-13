@@ -240,71 +240,78 @@ onMounted(async () => {
       </button>
     </div>
 
-    <!-- Filters Bar -->
-    <div class="rounded-xl border border-border bg-surface p-4 shadow-card space-y-3">
-      <DateRangePicker v-model:from="filterFrom" v-model:to="filterTo" @change="applyFilters" />
+    <!-- Filters Bar (left) + Counter Box (right) on same line -->
+    <div class="grid gap-4 lg:grid-cols-12 lg:items-stretch">
+      <div class="card p-4 space-y-3 lg:col-span-8 xl:col-span-9">
+        <DateRangePicker v-model:from="filterFrom" v-model:to="filterTo" @change="applyFilters" />
 
-      <div class="grid gap-3 sm:grid-cols-3 items-end">
-        <div>
-          <label class="block text-xs font-medium text-muted">Catégorie</label>
-          <select
-            v-model="filterCategoryId"
-            class="mt-1 block w-full rounded-lg border border-border-strong bg-surface px-3 py-1.5 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-            @change="applyFilters"
-          >
-            <option value="">Toutes les catégories</option>
-            <option v-for="cat in categoriesStore.items" :key="cat.id" :value="cat.id">
-              {{ cat.name }}{{ cat.isArchived ? ' (archivé)' : '' }}
-            </option>
-          </select>
+        <div class="grid gap-3 sm:grid-cols-3 items-end">
+          <div>
+            <label class="block text-xs font-medium text-muted">Catégorie</label>
+            <select
+              v-model="filterCategoryId"
+              class="input mt-1"
+              @change="applyFilters"
+            >
+              <option value="">Toutes les catégories</option>
+              <option v-for="cat in categoriesStore.items" :key="cat.id" :value="cat.id">
+                {{ cat.name }}{{ cat.isArchived ? ' (archivé)' : '' }}
+              </option>
+            </select>
+          </div>
+
+          <div class="sm:col-span-2 flex items-end gap-2">
+            <div class="flex-1">
+              <label class="block text-xs font-medium text-muted">Recherche</label>
+              <input
+                v-model="filterSearch"
+                type="search"
+                placeholder="Rechercher par description ou montant..."
+                class="input mt-1"
+                @input="onSearchInput"
+                @search="applyFilters"
+                @keyup.enter="applyFilters"
+              />
+            </div>
+          </div>
         </div>
 
-        <div class="sm:col-span-2 flex items-end gap-2">
-          <div class="flex-1">
-            <label class="block text-xs font-medium text-muted">Recherche</label>
-            <input
-              v-model="filterSearch"
-              type="search"
-              placeholder="Rechercher par description ou montant..."
-              class="mt-1 block w-full rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              @input="onSearchInput"
-              @search="applyFilters"
-              @keyup.enter="applyFilters"
-            />
-          </div>
+        <div
+          v-if="filterImportBatchId"
+          class="flex items-center justify-between rounded-lg bg-primary-soft px-3 py-2 text-xs text-primary"
+        >
+          <span>Filtre actif : lignes issues du lot d'import sélectionné.</span>
           <button
             type="button"
-            class="rounded-lg bg-primary px-3.5 py-1.5 text-sm font-medium text-white hover:bg-primary-hover"
-            @click="applyFilters"
+            class="font-semibold underline"
+            @click="clearImportBatchFilter"
           >
-            Filtrer
+            Afficher toutes les sorties
           </button>
         </div>
       </div>
 
+      <!-- Counter & Total Box (right) -->
       <div
-        v-if="filterImportBatchId"
-        class="flex items-center justify-between rounded-lg bg-primary-soft px-3 py-2 text-xs text-primary"
+        class="card accent-top expense flex flex-col justify-between p-4 lg:col-span-4 xl:col-span-3"
       >
-        <span>Filtre actif : lignes issues du lot d'import sélectionné.</span>
-        <button
-          type="button"
-          class="font-semibold underline hover:text-indigo-950"
-          @click="clearImportBatchFilter"
-        >
-          Afficher toutes les sorties
-        </button>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wide text-muted">
+            Total des sorties filtrées
+          </span>
+          <span class="badge out num">
+            {{ total }} ligne{{ total > 1 ? 's' : '' }}
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-end">
+          <MoneyText
+            :amount="sumAmount"
+            kind="extract"
+            show-icon
+            class="text-2xl font-bold"
+          />
+        </div>
       </div>
-    </div>
-
-    <!-- Filtered Summary Banner -->
-    <div
-      class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-expense/30 bg-expense-soft/70 px-5 py-3.5"
-    >
-      <span class="text-sm font-medium text-rose-900">
-        Total des sorties filtrées ({{ total }} ligne{{ total > 1 ? 's' : '' }})
-      </span>
-      <MoneyText :amount="sumAmount" class="text-lg font-bold text-expense" />
     </div>
 
     <!-- Table -->
