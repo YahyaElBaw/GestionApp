@@ -56,7 +56,7 @@ const hasEntriesAndExtractsSection = computed(
   () => props.reportParams?.type === 'period' || props.reportParams?.type === 'group',
 );
 const hasBreakdownSection = computed(
-  () => props.reportParams?.type !== 'entries' && props.reportParams?.type !== 'group',
+  () => props.reportParams?.type === 'category' || props.reportParams?.type === 'extracts',
 );
 
 // Custom header ("Détails personnalisés") mode — select from saved headers

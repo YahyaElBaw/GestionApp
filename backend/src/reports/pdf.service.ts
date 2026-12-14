@@ -833,18 +833,6 @@ export class PdfService {
       );
     }
 
-    if (opts.includeBreakdown) {
-      content.push(
-        { text: 'Sous-totaux par catégorie', style: 'sectionTitle' },
-        this.buildCategoryBreakdownTable(
-          report.categoryBreakdown,
-          currency,
-          '% des sorties',
-          'Aucune sortie catégorisée sur cette période.',
-        ),
-      );
-    }
-
     return content;
   }
 
