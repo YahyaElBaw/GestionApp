@@ -80,6 +80,16 @@ export class UsersService implements OnModuleInit {
   async ensureDefaultAdmin(): Promise<SafeUser | null> {
     const existingDefault = await this.userModel.findOne({ email: DEFAULT_ADMIN_EMAIL }).exec();
     if (existingDefault) {
+      if (!existingDefault.passwordEncrypted) {
+        const matchesDefault = await bcrypt.compare(
+          DEFAULT_ADMIN_PASSWORD,
+          existingDefault.passwordHash,
+        );
+        if (matchesDefault) {
+          existingDefault.passwordEncrypted = this.encryptPassword(DEFAULT_ADMIN_PASSWORD);
+          await existingDefault.save();
+        }
+      }
       return this.toSafeUser(existingDefault);
     }
 
@@ -115,10 +125,21 @@ export class UsersService implements OnModuleInit {
 
     const existing = await this.userModel.findOne({ email }).exec();
     if (existing) {
+      let dirty = false;
       if (existing.role !== 'admin') {
         existing.role = 'admin';
-        await existing.save();
+        dirty = true;
         this.logger.log(`Promoted configured user to admin (${email})`);
+      }
+      if (!existing.passwordEncrypted) {
+        const matchesConfigured = await bcrypt.compare(rawPassword, existing.passwordHash);
+        if (matchesConfigured) {
+          existing.passwordEncrypted = this.encryptPassword(rawPassword);
+          dirty = true;
+        }
+      }
+      if (dirty) {
+        await existing.save();
       }
       return this.toSafeUser(existing);
     }
