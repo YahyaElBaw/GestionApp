@@ -11,6 +11,7 @@ async function ensureInitialized(): Promise<void> {
   if (!initPromise) {
     initPromise = (async () => {
       const app = await NestFactory.create(AppModule, new ExpressAdapter(server), {
+        bodyParser: false,
         logger: ['error', 'warn', 'log'],
       });
       configureApp(app);
