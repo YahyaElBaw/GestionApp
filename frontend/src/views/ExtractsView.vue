@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDown } from 'lucide-vue-next';
+import { ChevronDown, FileText } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
@@ -10,12 +10,14 @@ import {
   type ExtractItem,
 } from '../api/extracts.api';
 import { extractApiErrorMessage } from '../api/http';
+import { type ReportQueryParams } from '../api/reports.api';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import DataTable from '../components/DataTable.vue';
 import DateRangePicker from '../components/DateRangePicker.vue';
 import Modal from '../components/Modal.vue';
 import MoneyInput from '../components/MoneyInput.vue';
 import MoneyText from '../components/MoneyText.vue';
+import PdfPreviewModal from '../components/PdfPreviewModal.vue';
 import { useAuthStore } from '../stores/auth';
 import { useCategoriesStore } from '../stores/categories';
 import { useGroupsStore } from '../stores/groups';
@@ -27,6 +29,15 @@ const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
 const isAdmin = computed(() => authStore.user?.role === 'admin');
+const pdfModalOpen = ref(false);
+const pdfQueryParams = computed<ReportQueryParams>(() => ({
+  type: 'extracts',
+  from: filterFrom.value || undefined,
+  to: filterTo.value || undefined,
+  q: filterSearch.value || undefined,
+  categoryIds: filterCategoryIds.value.length > 0 ? filterCategoryIds.value : undefined,
+  importBatchId: filterImportBatchId.value || undefined,
+}));
 const categoriesStore = useCategoriesStore();
 const groupsStore = useGroupsStore();
 const toastStore = useToastStore();
@@ -275,13 +286,13 @@ onUnmounted(() => {
         <h1 class="text-2xl font-bold text-text">Sorties</h1>
         <p class="mt-1 text-sm text-muted">Décaissements et dépenses classés par catégorie.</p>
       </div>
-      <button
-        type="button"
-        class="rounded-lg bg-expense px-4 py-2.5 text-sm font-semibold text-white shadow-card transition hover:bg-expense/90"
-        @click="openCreate"
-      >
-        + Nouvelle sortie
-      </button>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button type="button" class="btn btn-secondary" @click="pdfModalOpen = true">
+          <FileText :size="16" :stroke-width="1.75" />
+          <span>Exporter PDF</span>
+        </button>
+        <button type="button" class="btn btn-expense" @click="openCreate">+ Nouvelle sortie</button>
+      </div>
     </div>
 
     <!-- Filters Bar (left) + Counter Box (right) on same line -->
@@ -580,6 +591,14 @@ onUnmounted(() => {
       :loading="deleting"
       @confirm="handleDelete"
       @close="deletingExtract = null"
+    />
+    <PdfPreviewModal
+      :open="pdfModalOpen"
+      title="Aperçu PDF — Sorties"
+      :report-params="pdfQueryParams"
+      show-category-toggle
+      show-group-toggle
+      @close="pdfModalOpen = false"
     />
   </div>
 </template>

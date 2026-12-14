@@ -5,7 +5,8 @@ import { BalanceService } from '../balance/balance.service';
 import { CategoriesService } from '../categories/categories.service';
 import { CategoryDocument } from '../categories/schemas/category.schema';
 import { parseIsoDateToUtc, toIsoDateString } from '../common/date.util';
-import { fromMillimes } from '../common/money.util';
+import { fromMillimes, toMillimes } from '../common/money.util';
+import { escapeRegex } from '../common/text.util';
 import { Entry, EntryDocument } from '../entries/schemas/entry.schema';
 import { Extract, ExtractDocument } from '../extracts/schemas/extract.schema';
 import { GroupsService } from '../groups/groups.service';
@@ -16,6 +17,7 @@ export interface ReportEntryRow {
   id: string;
   date: string;
   description: string;
+  groupName?: string;
   amount: string;
   amountMillimes: number;
 }
@@ -118,10 +120,47 @@ export interface GroupReportData {
     count: number;
   };
   extracts: ReportExtractRow[];
+  entries?: ReportEntryRow[];
   subtotalsByCategory: CategoryBreakdownItem[];
 }
 
-export type ReportData = PeriodReportData | CategoryReportData | GroupReportData;
+export interface EntriesListReportData {
+  type: 'entries';
+  from: string | null;
+  to: string | null;
+  q: string | null;
+  summary: {
+    totalEntries: string;
+    totalEntriesMillimes: number;
+    count: number;
+    average: string;
+    averageMillimes: number;
+  };
+  entries: ReportEntryRow[];
+}
+
+export interface ExtractsListReportData {
+  type: 'extracts';
+  from: string | null;
+  to: string | null;
+  q: string | null;
+  summary: {
+    totalExtracts: string;
+    totalExtractsMillimes: number;
+    count: number;
+    average: string;
+    averageMillimes: number;
+  };
+  extracts: ReportExtractRow[];
+  categoryBreakdown: CategoryBreakdownItem[];
+}
+
+export type ReportData =
+  | PeriodReportData
+  | CategoryReportData
+  | GroupReportData
+  | EntriesListReportData
+  | ExtractsListReportData;
 
 interface LookedUpExtract extends Extract {
   _id: Types.ObjectId;
@@ -188,7 +227,156 @@ export class ReportsService {
     if (type === 'category') {
       return this.buildCategoryReport(query);
     }
+    if (type === 'entries') {
+      return this.buildEntriesReport(query);
+    }
+    if (type === 'extracts') {
+      return this.buildExtractsReport(query);
+    }
     return this.buildGroupReport(query);
+  }
+
+  private buildSearchFilter(q?: string): {
+    $or?: Record<string, unknown>[];
+    description?: unknown;
+  } {
+    if (!q || !q.trim()) return {};
+    const trimmedQ = q.trim();
+    const descCond = {
+      description: {
+        $regex: escapeRegex(trimmedQ),
+        $options: 'i',
+      },
+    };
+    let numericMillimes: number | null = null;
+    try {
+      const parsed = toMillimes(trimmedQ.replace(/\s+/g, ''));
+      if (parsed > 0) numericMillimes = parsed;
+    } catch {
+      numericMillimes = null;
+    }
+    if (numericMillimes !== null) {
+      return { $or: [descCond, { amount: numericMillimes }] };
+    }
+    return { description: descCond.description };
+  }
+
+  private async fetchEntryRows(match: FilterQuery<EntryDocument>): Promise<ReportEntryRow[]> {
+    const docs = await this.entryModel
+      .aggregate<Entry & { _id: Types.ObjectId; groupDocs?: GroupDocument[] }>([
+        { $match: match },
+        { $sort: { date: 1, createdAt: 1, _id: 1 } },
+        {
+          $lookup: {
+            from: 'groups',
+            localField: 'groupId',
+            foreignField: '_id',
+            as: 'groupDocs',
+          },
+        },
+      ])
+      .exec();
+
+    return docs.map((d) => {
+      const grp = d.groupDocs?.[0];
+      return {
+        id: d._id.toString(),
+        date: toIsoDateString(new Date(d.date)),
+        description: d.description,
+        groupName: grp ? `${grp.name}${grp.isArchived ? ' (archivé)' : ''}` : '—',
+        amount: fromMillimes(d.amount),
+        amountMillimes: d.amount,
+      };
+    });
+  }
+
+  private async buildEntriesReport(query: ReportQueryDto): Promise<EntriesListReportData> {
+    const { fromDate, toDate } = this.parseOptionalDateRange(query.from, query.to);
+    const match: FilterQuery<EntryDocument> = { deletedAt: null };
+    if (fromDate || toDate) {
+      const dateCond: Record<string, Date> = {};
+      if (fromDate) dateCond.$gte = fromDate;
+      if (toDate) dateCond.$lte = toDate;
+      match.date = dateCond;
+    }
+    if (query.groupId) {
+      match.groupId = new Types.ObjectId(query.groupId);
+    }
+    if (query.importBatchId) {
+      match.importBatchId = new Types.ObjectId(query.importBatchId);
+    }
+    Object.assign(match, this.buildSearchFilter(query.q));
+
+    const [totalEntriesMillimes, entries] = await Promise.all([
+      this.balanceService.sumEntriesMillimes(match),
+      this.fetchEntryRows(match),
+    ]);
+
+    const averageMillimes =
+      entries.length > 0 ? Math.round(totalEntriesMillimes / entries.length) : 0;
+
+    return {
+      type: 'entries',
+      from: query.from ?? null,
+      to: query.to ?? null,
+      q: query.q?.trim() || null,
+      summary: {
+        totalEntries: fromMillimes(totalEntriesMillimes),
+        totalEntriesMillimes,
+        count: entries.length,
+        average: fromMillimes(averageMillimes),
+        averageMillimes,
+      },
+      entries,
+    };
+  }
+
+  private async buildExtractsReport(query: ReportQueryDto): Promise<ExtractsListReportData> {
+    const { fromDate, toDate } = this.parseOptionalDateRange(query.from, query.to);
+    const match: FilterQuery<ExtractDocument> = { deletedAt: null };
+    if (fromDate || toDate) {
+      const dateCond: Record<string, Date> = {};
+      if (fromDate) dateCond.$gte = fromDate;
+      if (toDate) dateCond.$lte = toDate;
+      match.date = dateCond;
+    }
+    if (query.categoryIds && query.categoryIds.length > 0) {
+      match.categoryId = { $in: query.categoryIds.map((id) => new Types.ObjectId(id)) };
+    } else if (query.categoryId) {
+      match.categoryId = new Types.ObjectId(query.categoryId);
+    }
+    if (query.groupId) {
+      match.groupId = new Types.ObjectId(query.groupId);
+    }
+    if (query.importBatchId) {
+      match.importBatchId = new Types.ObjectId(query.importBatchId);
+    }
+    Object.assign(match, this.buildSearchFilter(query.q));
+
+    const [totalExtractsMillimes, extracts] = await Promise.all([
+      this.balanceService.sumExtractsMillimes(match),
+      this.fetchExtractRows(match),
+    ]);
+
+    const categoryBreakdown = await this.aggregateCategoryBreakdown(match, totalExtractsMillimes);
+    const averageMillimes =
+      extracts.length > 0 ? Math.round(totalExtractsMillimes / extracts.length) : 0;
+
+    return {
+      type: 'extracts',
+      from: query.from ?? null,
+      to: query.to ?? null,
+      q: query.q?.trim() || null,
+      summary: {
+        totalExtracts: fromMillimes(totalExtractsMillimes),
+        totalExtractsMillimes,
+        count: extracts.length,
+        average: fromMillimes(averageMillimes),
+        averageMillimes,
+      },
+      extracts,
+      categoryBreakdown,
+    };
   }
 
   private async fetchExtractRows(match: FilterQuery<ExtractDocument>): Promise<ReportExtractRow[]> {
@@ -444,16 +632,29 @@ export class ReportsService {
       groupId: groupDoc._id,
     };
 
+    const entryGroupMatch: FilterQuery<EntryDocument> = {
+      deletedAt: null,
+      groupId: groupDoc._id,
+    };
+    if (fromDate || toDate) {
+      const dateCond: Record<string, Date> = {};
+      if (fromDate) dateCond.$gte = fromDate;
+      if (toDate) dateCond.$lte = toDate;
+      entryGroupMatch.date = dateCond;
+    }
+
     const [
       totalGroupExtractsMillimes,
       allPeriodExtractsMillimes,
       allTimeGroupSpentMillimes,
       extracts,
+      entries,
     ] = await Promise.all([
       this.balanceService.sumExtractsMillimes(groupMatch),
       this.balanceService.sumExtractsMillimes(periodMatch),
       this.balanceService.sumExtractsMillimes({ groupId: groupDoc._id }),
       this.fetchExtractRows(groupMatch),
+      this.fetchEntryRows(entryGroupMatch),
     ]);
 
     const subtotalsByCategory = await this.aggregateCategoryBreakdown(
@@ -496,6 +697,7 @@ export class ReportsService {
         count: extracts.length,
       },
       extracts,
+      entries,
       subtotalsByCategory,
     };
   }

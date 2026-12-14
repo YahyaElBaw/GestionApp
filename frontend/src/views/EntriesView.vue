@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { FileText } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
@@ -9,12 +10,14 @@ import {
   type EntryItem,
 } from '../api/entries.api';
 import { extractApiErrorMessage } from '../api/http';
+import { type ReportQueryParams } from '../api/reports.api';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import DataTable from '../components/DataTable.vue';
 import DateRangePicker from '../components/DateRangePicker.vue';
 import Modal from '../components/Modal.vue';
 import MoneyInput from '../components/MoneyInput.vue';
 import MoneyText from '../components/MoneyText.vue';
+import PdfPreviewModal from '../components/PdfPreviewModal.vue';
 import { useAuthStore } from '../stores/auth';
 import { useGroupsStore } from '../stores/groups';
 import { useToastStore } from '../stores/toast';
@@ -26,6 +29,14 @@ const router = useRouter();
 const groupsStore = useGroupsStore();
 const authStore = useAuthStore();
 const isAdmin = computed(() => authStore.user?.role === 'admin');
+const pdfModalOpen = ref(false);
+const pdfQueryParams = computed<ReportQueryParams>(() => ({
+  type: 'entries',
+  from: filterFrom.value || undefined,
+  to: filterTo.value || undefined,
+  q: filterSearch.value || undefined,
+  importBatchId: filterImportBatchId.value || undefined,
+}));
 const toastStore = useToastStore();
 
 const items = ref<EntryItem[]>([]);
@@ -220,13 +231,13 @@ onMounted(async () => {
           Encaissements et recettes enregistrés dans la trésorerie.
         </p>
       </div>
-      <button
-        type="button"
-        class="rounded-lg bg-income px-4 py-2.5 text-sm font-semibold text-white shadow-card transition hover:bg-income/90"
-        @click="openCreate"
-      >
-        + Nouvelle entrée
-      </button>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button type="button" class="btn btn-secondary" @click="pdfModalOpen = true">
+          <FileText :size="16" :stroke-width="1.75" />
+          <span>Exporter PDF</span>
+        </button>
+        <button type="button" class="btn btn-income" @click="openCreate">+ Nouvelle entrée</button>
+      </div>
     </div>
 
     <!-- Filters Bar (left) + Counter Box (right) on same line -->
@@ -448,6 +459,13 @@ onMounted(async () => {
       :loading="deleting"
       @confirm="handleDelete"
       @close="deletingEntry = null"
+    />
+    <PdfPreviewModal
+      :open="pdfModalOpen"
+      title="Aperçu PDF — Entrées"
+      :report-params="pdfQueryParams"
+      show-group-toggle
+      @close="pdfModalOpen = false"
     />
   </div>
 </template>

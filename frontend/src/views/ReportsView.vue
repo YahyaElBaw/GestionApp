@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import dayjs from 'dayjs';
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { extractApiErrorMessage } from '../api/http';
 import {
-  downloadReportPdfApi,
   fetchReportPreviewApi,
   type ReportPreviewData,
+  type ReportQueryParams,
   type ReportType,
 } from '../api/reports.api';
 import DateRangePicker from '../components/DateRangePicker.vue';
 import MoneyText from '../components/MoneyText.vue';
+import PdfPreviewModal from '../components/PdfPreviewModal.vue';
 import StatCard from '../components/StatCard.vue';
 import { useCategoriesStore } from '../stores/categories';
 import { useGroupsStore } from '../stores/groups';
@@ -27,7 +28,14 @@ const categoryId = ref('');
 const groupId = ref('');
 
 const loadingPreview = ref(false);
-const downloadingPdf = ref(false);
+const pdfModalOpen = ref(false);
+const pdfQueryParams = computed<ReportQueryParams>(() => ({
+  type: reportType.value,
+  from: fromDate.value || undefined,
+  to: toDate.value || undefined,
+  categoryId: reportType.value === 'category' ? categoryId.value : undefined,
+  groupId: reportType.value === 'group' ? groupId.value : undefined,
+}));
 const report = ref<ReportPreviewData | null>(null);
 
 function formatMonthLabel(yyyyMm: string): string {
@@ -68,33 +76,6 @@ async function handlePreview(): Promise<void> {
     toastStore.error(extractApiErrorMessage(err, 'Impossible de générer la prévisualisation.'));
   } finally {
     loadingPreview.value = false;
-  }
-}
-
-async function handleDownloadPdf(): Promise<void> {
-  if (!validateForm()) return;
-  downloadingPdf.value = true;
-  try {
-    const { blob, fileName } = await downloadReportPdfApi({
-      type: reportType.value,
-      from: fromDate.value || undefined,
-      to: toDate.value || undefined,
-      categoryId: categoryId.value || undefined,
-      groupId: groupId.value || undefined,
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    toastStore.success(`Rapport PDF téléchargé (${fileName}).`);
-  } catch (err: unknown) {
-    toastStore.error(extractApiErrorMessage(err, 'Impossible de télécharger le PDF.'));
-  } finally {
-    downloadingPdf.value = false;
   }
 }
 
@@ -186,13 +167,8 @@ onMounted(async () => {
           >
             {{ loadingPreview ? 'Calcul...' : 'Prévisualiser' }}
           </button>
-          <button
-            type="button"
-            :disabled="downloadingPdf"
-            class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow-card hover:bg-primary-hover disabled:opacity-60"
-            @click="handleDownloadPdf"
-          >
-            {{ downloadingPdf ? 'Génération PDF...' : 'Télécharger PDF' }}
+          <button type="button" class="btn btn-primary" @click="pdfModalOpen = true">
+            Télécharger PDF
           </button>
         </div>
       </div>
@@ -526,5 +502,13 @@ onMounted(async () => {
         </div>
       </div>
     </div>
+    <PdfPreviewModal
+      :open="pdfModalOpen"
+      title="Aperçu & Options PDF"
+      :report-params="pdfQueryParams"
+      :show-category-toggle="reportType !== 'category'"
+      :show-group-toggle="reportType !== 'group'"
+      @close="pdfModalOpen = false"
+    />
   </div>
 </template>

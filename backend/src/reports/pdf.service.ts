@@ -1,14 +1,49 @@
 import { Injectable } from '@nestjs/common';
-import type { Content, TableCell, TDocumentDefinitions, TFontDictionary } from 'pdfmake/interfaces';
+import type {
+  Content,
+  CustomTableLayout,
+  TableCell,
+  TDocumentDefinitions,
+  TFontDictionary,
+} from 'pdfmake/interfaces';
 import { formatDateDisplay } from '../common/date.util';
 import { formatTND } from '../common/money.util';
 import { SettingsService, SettingsView } from '../settings/settings.service';
 import {
+  CategoryBreakdownItem,
   CategoryReportData,
+  EntriesListReportData,
+  ExtractsListReportData,
   GroupReportData,
   PeriodReportData,
   ReportData,
+  ReportEntryRow,
+  ReportExtractRow,
 } from './reports.service';
+
+export interface PdfRenderOptions {
+  includeLogo?: boolean;
+  includeCompanyInfo?: boolean;
+  includeSummary?: boolean;
+  includeDescriptions?: boolean;
+  includeCategory?: boolean;
+  includeGroup?: boolean;
+  includeGeneratedAt?: boolean;
+  customTitle?: string;
+  customNote?: string;
+}
+
+interface ResolvedPdfOptions {
+  includeLogo: boolean;
+  includeCompanyInfo: boolean;
+  includeSummary: boolean;
+  includeDescriptions: boolean;
+  includeCategory: boolean;
+  includeGroup: boolean;
+  includeGeneratedAt: boolean;
+  customTitle?: string;
+  customNote?: string;
+}
 
 interface PdfKitDocStream {
   on(event: 'data', listener: (chunk: Buffer) => void): void;
@@ -43,6 +78,32 @@ const ROBOTO_FONTS = {
   },
 };
 
+const SMOOTH_TABLE_LAYOUT: CustomTableLayout = {
+  hLineWidth: (i, node) => (i === 0 || i === 1 || i === node.table.body.length ? 0.8 : 0.4),
+  vLineWidth: () => 0,
+  hLineColor: (i) => (i <= 1 ? '#CBD3E3' : '#E2E7F1'),
+  fillColor: (rowIndex, node) => {
+    if (rowIndex === 0) return '#F1F4FA';
+    if (rowIndex === node.table.body.length - 1) return '#F8FAFC';
+    return rowIndex % 2 === 0 ? '#FAFBFD' : null;
+  },
+  paddingTop: () => 6,
+  paddingBottom: () => 6,
+  paddingLeft: () => 7,
+  paddingRight: () => 7,
+};
+
+const SUMMARY_BOX_LAYOUT: CustomTableLayout = {
+  hLineWidth: () => 0.6,
+  vLineWidth: () => 0.6,
+  hLineColor: () => '#E2E7F1',
+  vLineColor: () => '#E2E7F1',
+  paddingTop: () => 8,
+  paddingBottom: () => 8,
+  paddingLeft: () => 10,
+  paddingRight: () => 10,
+};
+
 function formatGeneratedAt(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
@@ -57,6 +118,20 @@ function formatPercent(pct: number): string {
   return `${pct.toFixed(2).replace('.', ',')} %`;
 }
 
+function resolveOptions(options?: PdfRenderOptions): ResolvedPdfOptions {
+  return {
+    includeLogo: options?.includeLogo ?? true,
+    includeCompanyInfo: options?.includeCompanyInfo ?? true,
+    includeSummary: options?.includeSummary ?? true,
+    includeDescriptions: options?.includeDescriptions ?? true,
+    includeCategory: options?.includeCategory ?? true,
+    includeGroup: options?.includeGroup ?? true,
+    includeGeneratedAt: options?.includeGeneratedAt ?? true,
+    customTitle: options?.customTitle?.trim() || undefined,
+    customNote: options?.customNote?.trim() || undefined,
+  };
+}
+
 @Injectable()
 export class PdfService {
   private readonly printer = new PdfPrinter(ROBOTO_FONTS);
@@ -69,13 +144,14 @@ export class PdfService {
     return `rapport-${report.type}-${fromSlug}-${toSlug}.pdf`;
   }
 
-  async generateReportPdf(report: ReportData): Promise<Buffer> {
+  async generateReportPdf(report: ReportData, options?: PdfRenderOptions): Promise<Buffer> {
     const [settings, logoDataUri] = await Promise.all([
       this.settingsService.getSettings(),
       this.settingsService.getLogoDataUri(),
     ]);
 
-    const docDefinition = this.buildDocDefinition(report, settings, logoDataUri);
+    const resolved = resolveOptions(options);
+    const docDefinition = this.buildDocDefinition(report, settings, logoDataUri, resolved);
 
     return new Promise<Buffer>((resolve, reject) => {
       const pdfDoc = this.printer.createPdfKitDocument(docDefinition);
@@ -88,67 +164,344 @@ export class PdfService {
   }
 
   private buildHeaderBlock(
-    title: string,
+    defaultTitle: string,
     filterDescription: string,
     settings: SettingsView,
     logoDataUri: string | null,
+    opts: ResolvedPdfOptions,
   ): Content {
+    const title = opts.customTitle || defaultTitle;
     const companyLines: Content[] = [
       { text: settings.companyName || 'Gestion', style: 'companyName' },
     ];
-    if (settings.address) {
-      companyLines.push({ text: settings.address, style: 'companyMeta' });
+    if (opts.includeCompanyInfo) {
+      if (settings.address) {
+        companyLines.push({ text: settings.address, style: 'companyMeta' });
+      }
+      if (settings.phone) {
+        companyLines.push({
+          text: `Tél : ${settings.phone}`,
+          style: 'companyMeta',
+        });
+      }
     }
-    if (settings.phone) {
-      companyLines.push({
-        text: `Tél : ${settings.phone}`,
-        style: 'companyMeta',
+
+    const leftColumn: Content =
+      opts.includeLogo && logoDataUri
+        ? {
+            columns: [
+              { image: logoDataUri, width: 42, margin: [0, 0, 10, 0] },
+              { stack: companyLines, width: '*' },
+            ],
+          }
+        : { stack: companyLines };
+
+    const rightStack: Content[] = [
+      { text: title, style: 'reportTitle' },
+      { text: filterDescription, style: 'filterMeta' },
+    ];
+    if (opts.includeGeneratedAt) {
+      rightStack.push({
+        text: `Généré le ${formatGeneratedAt()}`,
+        style: 'generatedMeta',
       });
     }
 
-    const leftColumn: Content = logoDataUri
-      ? {
-          columns: [
-            { image: logoDataUri, width: 44, margin: [0, 0, 10, 0] },
-            { stack: companyLines, width: '*' },
+    const stack: Content[] = [
+      {
+        canvas: [
+          {
+            type: 'rect',
+            x: 0,
+            y: 0,
+            w: 515,
+            h: 4,
+            color: '#4F46E5',
+          },
+        ],
+        margin: [0, 0, 0, 10],
+      },
+      {
+        columns: [
+          { width: '*', stack: [leftColumn] },
+          {
+            width: 'auto',
+            alignment: 'right',
+            stack: rightStack,
+          },
+        ],
+      },
+      {
+        canvas: [
+          {
+            type: 'line',
+            x1: 0,
+            y1: 8,
+            x2: 515,
+            y2: 8,
+            lineWidth: 0.8,
+            lineColor: '#E2E7F1',
+          },
+        ],
+        margin: [0, 4, 0, 12],
+      },
+    ];
+
+    if (opts.customNote) {
+      stack.push({
+        table: {
+          widths: ['*'],
+          body: [
+            [
+              {
+                text: opts.customNote,
+                fontSize: 8.5,
+                color: '#4B5569',
+                italics: true,
+                fillColor: '#EEF0FF',
+              },
+            ],
           ],
-        }
-      : { stack: companyLines };
+        },
+        layout: SUMMARY_BOX_LAYOUT,
+        margin: [0, 0, 0, 12],
+      });
+    }
+
+    return { stack };
+  }
+
+  private buildSummaryCards(
+    cards: Array<{ label: string; value: string; fill: string; valueColor?: string }>,
+  ): Content {
+    return {
+      table: {
+        widths: cards.map(() => '*'),
+        body: [
+          cards.map((card) => ({
+            stack: [
+              {
+                text: card.label.toUpperCase(),
+                fontSize: 7.5,
+                bold: true,
+                color: '#4B5569',
+                margin: [0, 0, 0, 3],
+              },
+              {
+                text: card.value,
+                fontSize: 11,
+                bold: true,
+                color: card.valueColor ?? '#111827',
+              },
+            ],
+            fillColor: card.fill,
+          })),
+        ],
+      },
+      layout: SUMMARY_BOX_LAYOUT,
+      margin: [0, 0, 0, 6],
+    };
+  }
+
+  private buildCategoryCell(name: string, color: string): Content {
+    return {
+      columns: [
+        {
+          canvas: [{ type: 'ellipse', x: 3.5, y: 5, r1: 3, r2: 3, color: color || '#64748B' }],
+          width: 10,
+        },
+        { text: name, width: '*' },
+      ],
+      columnGap: 4,
+    };
+  }
+
+  private buildEntriesTable(
+    entries: ReportEntryRow[],
+    totalMillimes: number,
+    currency: string,
+    opts: ResolvedPdfOptions,
+    showGroupCol: boolean,
+    emptyLabel: string,
+    totalLabel: string,
+  ): Content {
+    const widths: Array<number | string> = [68];
+    const headerRow: TableCell[] = [{ text: 'Date', style: 'tableHeader' }];
+
+    if (opts.includeDescriptions) {
+      widths.push('*');
+      headerRow.push({ text: 'Description', style: 'tableHeader' });
+    }
+    if (showGroupCol && opts.includeGroup) {
+      widths.push(110);
+      headerRow.push({ text: 'Groupe', style: 'tableHeader' });
+    }
+    widths.push(105);
+    headerRow.push({ text: 'Montant', style: 'tableHeader', alignment: 'right' });
+
+    // Ensure at least one flexible column if description & group are both hidden
+    if (!opts.includeDescriptions && !(showGroupCol && opts.includeGroup)) {
+      widths[0] = '*';
+    }
+
+    const body: TableCell[][] = [headerRow];
+    const colCount = widths.length;
+
+    if (entries.length === 0) {
+      const emptyCells: TableCell[] = [
+        {
+          text: emptyLabel,
+          colSpan: colCount,
+          italics: true,
+          color: '#707A8F',
+        },
+      ];
+      for (let i = 1; i < colCount; i++) emptyCells.push({});
+      body.push(emptyCells);
+    } else {
+      for (const row of entries) {
+        const cells: TableCell[] = [formatDateDisplay(row.date)];
+        if (opts.includeDescriptions) cells.push(row.description);
+        if (showGroupCol && opts.includeGroup) cells.push(row.groupName || '—');
+        cells.push({
+          text: `+ ${formatTND(row.amountMillimes, currency)}`,
+          alignment: 'right',
+          color: '#059669',
+          bold: true,
+        });
+        body.push(cells);
+      }
+    }
+
+    const totalRow: TableCell[] = [{ text: totalLabel, colSpan: colCount - 1, style: 'totalCell' }];
+    for (let i = 1; i < colCount - 1; i++) totalRow.push({});
+    totalRow.push({
+      text: `+ ${formatTND(totalMillimes, currency)}`,
+      alignment: 'right',
+      color: '#059669',
+      style: 'totalCell',
+    });
+    body.push(totalRow);
 
     return {
-      stack: [
+      table: { headerRows: 1, widths, body },
+      layout: SMOOTH_TABLE_LAYOUT,
+    };
+  }
+
+  private buildExtractsTable(
+    extracts: ReportExtractRow[],
+    totalMillimes: number,
+    currency: string,
+    opts: ResolvedPdfOptions,
+    showCategoryCol: boolean,
+    showGroupCol: boolean,
+    emptyLabel: string,
+    totalLabel: string,
+  ): Content {
+    const widths: Array<number | string> = [68];
+    const headerRow: TableCell[] = [{ text: 'Date', style: 'tableHeader' }];
+
+    if (opts.includeDescriptions) {
+      widths.push('*');
+      headerRow.push({ text: 'Description', style: 'tableHeader' });
+    }
+    if (showCategoryCol && opts.includeCategory) {
+      widths.push(100);
+      headerRow.push({ text: 'Catégorie', style: 'tableHeader' });
+    }
+    if (showGroupCol && opts.includeGroup) {
+      widths.push(95);
+      headerRow.push({ text: 'Groupe', style: 'tableHeader' });
+    }
+    widths.push(105);
+    headerRow.push({ text: 'Montant', style: 'tableHeader', alignment: 'right' });
+
+    if (
+      !opts.includeDescriptions &&
+      !(showCategoryCol && opts.includeCategory) &&
+      !(showGroupCol && opts.includeGroup)
+    ) {
+      widths[0] = '*';
+    }
+
+    const body: TableCell[][] = [headerRow];
+    const colCount = widths.length;
+
+    if (extracts.length === 0) {
+      const emptyCells: TableCell[] = [
         {
-          columns: [
-            { width: '*', stack: [leftColumn] },
-            {
-              width: 'auto',
-              alignment: 'right',
-              stack: [
-                { text: title, style: 'reportTitle' },
-                { text: filterDescription, style: 'filterMeta' },
-                {
-                  text: `Généré le ${formatGeneratedAt()}`,
-                  style: 'generatedMeta',
-                },
-              ],
-            },
-          ],
+          text: emptyLabel,
+          colSpan: colCount,
+          italics: true,
+          color: '#707A8F',
         },
-        {
-          canvas: [
-            {
-              type: 'line',
-              x1: 0,
-              y1: 8,
-              x2: 515,
-              y2: 8,
-              lineWidth: 1.5,
-              lineColor: '#4F46E5',
-            },
-          ],
-          margin: [0, 4, 0, 14],
-        },
+      ];
+      for (let i = 1; i < colCount; i++) emptyCells.push({});
+      body.push(emptyCells);
+    } else {
+      for (const row of extracts) {
+        const cells: TableCell[] = [formatDateDisplay(row.date)];
+        if (opts.includeDescriptions) cells.push(row.description);
+        if (showCategoryCol && opts.includeCategory) {
+          cells.push(this.buildCategoryCell(row.categoryName, row.categoryColor));
+        }
+        if (showGroupCol && opts.includeGroup) cells.push(row.groupName || '—');
+        cells.push({
+          text: `\u2212 ${formatTND(row.amountMillimes, currency)}`,
+          alignment: 'right',
+          color: '#E11D48',
+          bold: true,
+        });
+        body.push(cells);
+      }
+    }
+
+    const totalRow: TableCell[] = [{ text: totalLabel, colSpan: colCount - 1, style: 'totalCell' }];
+    for (let i = 1; i < colCount - 1; i++) totalRow.push({});
+    totalRow.push({
+      text: `\u2212 ${formatTND(totalMillimes, currency)}`,
+      alignment: 'right',
+      color: '#E11D48',
+      style: 'totalCell',
+    });
+    body.push(totalRow);
+
+    return {
+      table: { headerRows: 1, widths, body },
+      layout: SMOOTH_TABLE_LAYOUT,
+    };
+  }
+
+  private buildCategoryBreakdownTable(
+    items: CategoryBreakdownItem[],
+    currency: string,
+    pctHeader: string,
+    emptyLabel: string,
+  ): Content {
+    const body: TableCell[][] = [
+      [
+        { text: 'Catégorie', style: 'tableHeader' },
+        { text: 'Nombre', style: 'tableHeader', alignment: 'right' },
+        { text: pctHeader, style: 'tableHeader', alignment: 'right' },
+        { text: 'Sous-total', style: 'tableHeader', alignment: 'right' },
       ],
+    ];
+    if (items.length === 0) {
+      body.push([{ text: emptyLabel, colSpan: 4, italics: true, color: '#707A8F' }, {}, {}, {}]);
+    } else {
+      for (const c of items) {
+        body.push([
+          this.buildCategoryCell(c.categoryName, c.color),
+          { text: String(c.count), alignment: 'right' },
+          { text: formatPercent(c.percentage), alignment: 'right' },
+          { text: formatTND(c.totalMillimes, currency), alignment: 'right', bold: true },
+        ]);
+      }
+    }
+    return {
+      table: { headerRows: 1, widths: ['*', 75, 85, 110], body },
+      layout: SMOOTH_TABLE_LAYOUT,
     };
   }
 
@@ -156,26 +509,31 @@ export class PdfService {
     report: ReportData,
     settings: SettingsView,
     logoDataUri: string | null,
+    opts: ResolvedPdfOptions,
   ): TDocumentDefinitions {
     const currency = settings.currency || 'TND';
     let bodyContent: Content[];
 
     if (report.type === 'period') {
-      bodyContent = this.buildPeriodContent(report, settings, logoDataUri, currency);
+      bodyContent = this.buildPeriodContent(report, settings, logoDataUri, currency, opts);
     } else if (report.type === 'category') {
-      bodyContent = this.buildCategoryContent(report, settings, logoDataUri, currency);
+      bodyContent = this.buildCategoryContent(report, settings, logoDataUri, currency, opts);
+    } else if (report.type === 'entries') {
+      bodyContent = this.buildEntriesListContent(report, settings, logoDataUri, currency, opts);
+    } else if (report.type === 'extracts') {
+      bodyContent = this.buildExtractsListContent(report, settings, logoDataUri, currency, opts);
     } else {
-      bodyContent = this.buildGroupContent(report, settings, logoDataUri, currency);
+      bodyContent = this.buildGroupContent(report, settings, logoDataUri, currency, opts);
     }
 
     return {
       pageSize: 'A4',
       pageOrientation: 'portrait',
-      pageMargins: [40, 36, 40, 48],
+      pageMargins: [40, 32, 40, 48],
       defaultStyle: {
         font: 'Roboto',
         fontSize: 9,
-        color: '#0f172a',
+        color: '#111827',
       },
       footer: (currentPage: number, pageCount: number): Content => ({
         columns: [
@@ -194,44 +552,48 @@ export class PdfService {
       }),
       content: bodyContent,
       styles: {
-        companyName: { fontSize: 13, bold: true, color: '#0f172a' },
-        companyMeta: { fontSize: 8.5, color: '#475569', margin: [0, 1, 0, 0] },
+        companyName: { fontSize: 13, bold: true, color: '#111827' },
+        companyMeta: { fontSize: 8.5, color: '#4B5569', margin: [0, 1, 0, 0] },
         reportTitle: { fontSize: 13, bold: true, color: '#4F46E5' },
-        filterMeta: { fontSize: 9, color: '#334155', margin: [0, 2, 0, 0] },
-        generatedMeta: { fontSize: 8, color: '#64748b', margin: [0, 2, 0, 0] },
+        filterMeta: { fontSize: 8.5, color: '#4B5569', margin: [0, 2, 0, 0] },
+        generatedMeta: { fontSize: 7.5, color: '#707A8F', margin: [0, 2, 0, 0] },
         sectionTitle: {
-          fontSize: 11,
+          fontSize: 10.5,
           bold: true,
-          color: '#0f172a',
+          color: '#111827',
           margin: [0, 14, 0, 6],
         },
         tableHeader: {
           bold: true,
-          fontSize: 8.5,
-          color: '#334155',
-          fillColor: '#f1f5f9',
+          fontSize: 8,
+          color: '#4B5569',
+          fillColor: '#F1F4FA',
         },
         totalCell: {
           bold: true,
           fontSize: 9,
-          fillColor: '#f8fafc',
+          fillColor: '#F8FAFC',
         },
-        footerText: { fontSize: 8, color: '#64748b' },
+        footerText: { fontSize: 8, color: '#707A8F' },
       },
     };
   }
 
-  private formatRangeLabel(from: string | null, to: string | null): string {
+  private formatRangeLabel(from: string | null, to: string | null, q?: string | null): string {
+    let base: string;
     if (from && to) {
-      return `Période : du ${formatDateDisplay(from)} au ${formatDateDisplay(to)}`;
+      base = `Période : du ${formatDateDisplay(from)} au ${formatDateDisplay(to)}`;
+    } else if (from) {
+      base = `Période : à partir du ${formatDateDisplay(from)}`;
+    } else if (to) {
+      base = `Période : jusqu'au ${formatDateDisplay(to)}`;
+    } else {
+      base = 'Période : Toutes les dates';
     }
-    if (from) {
-      return `Période : à partir du ${formatDateDisplay(from)}`;
+    if (q) {
+      return `${base} · Recherche : « ${q} »`;
     }
-    if (to) {
-      return `Période : jusqu'au ${formatDateDisplay(to)}`;
-    }
-    return 'Période : Toutes les dates';
+    return base;
   }
 
   private buildPeriodContent(
@@ -239,197 +601,80 @@ export class PdfService {
     settings: SettingsView,
     logoDataUri: string | null,
     currency: string,
+    opts: ResolvedPdfOptions,
   ): Content[] {
-    const header = this.buildHeaderBlock(
-      'Rapport de trésorerie par période',
-      this.formatRangeLabel(report.from, report.to),
-      settings,
-      logoDataUri,
+    const content: Content[] = [
+      this.buildHeaderBlock(
+        'Rapport de trésorerie par période',
+        this.formatRangeLabel(report.from, report.to),
+        settings,
+        logoDataUri,
+        opts,
+      ),
+    ];
+
+    if (opts.includeSummary) {
+      content.push(
+        this.buildSummaryCards([
+          {
+            label: 'Solde initial',
+            value: formatTND(report.summary.openingBalanceMillimes, currency),
+            fill: '#F1F4FA',
+          },
+          {
+            label: 'Total entrées',
+            value: `+ ${formatTND(report.summary.totalEntriesMillimes, currency)}`,
+            fill: '#E6FAF2',
+            valueColor: '#059669',
+          },
+          {
+            label: 'Total sorties',
+            value: `\u2212 ${formatTND(report.summary.totalExtractsMillimes, currency)}`,
+            fill: '#FFEEF1',
+            valueColor: '#E11D48',
+          },
+          {
+            label: 'Solde final',
+            value: formatTND(report.summary.closingBalanceMillimes, currency),
+            fill: '#EEF0FF',
+            valueColor: '#4F46E5',
+          },
+        ]),
+      );
+    }
+
+    content.push(
+      { text: `Entrées (${report.entries.length})`, style: 'sectionTitle' },
+      this.buildEntriesTable(
+        report.entries,
+        report.summary.totalEntriesMillimes,
+        currency,
+        opts,
+        false,
+        'Aucune entrée sur cette période.',
+        'Total des entrées',
+      ),
+      { text: `Sorties (${report.extracts.length})`, style: 'sectionTitle' },
+      this.buildExtractsTable(
+        report.extracts,
+        report.summary.totalExtractsMillimes,
+        currency,
+        opts,
+        true,
+        true,
+        'Aucune sortie sur cette période.',
+        'Total des sorties',
+      ),
+      { text: 'Sous-totaux par catégorie', style: 'sectionTitle' },
+      this.buildCategoryBreakdownTable(
+        report.categoryBreakdown,
+        currency,
+        '% des sorties',
+        'Aucune sortie catégorisée sur cette période.',
+      ),
     );
 
-    const summaryBox: Content = {
-      table: {
-        widths: ['*', '*', '*', '*'],
-        body: [
-          [
-            { text: 'Solde initial', style: 'tableHeader' },
-            { text: 'Total entrées', style: 'tableHeader' },
-            { text: 'Total sorties', style: 'tableHeader' },
-            { text: 'Solde final', style: 'tableHeader' },
-          ],
-          [
-            {
-              text: formatTND(report.summary.openingBalanceMillimes, currency),
-              alignment: 'right',
-              bold: true,
-            },
-            {
-              text: formatTND(report.summary.totalEntriesMillimes, currency),
-              alignment: 'right',
-              color: '#059669',
-              bold: true,
-            },
-            {
-              text: formatTND(report.summary.totalExtractsMillimes, currency),
-              alignment: 'right',
-              color: '#E11D48',
-              bold: true,
-            },
-            {
-              text: formatTND(report.summary.closingBalanceMillimes, currency),
-              alignment: 'right',
-              bold: true,
-            },
-          ],
-        ],
-      },
-      layout: 'lightHorizontalLines',
-    };
-
-    const entriesBody: TableCell[][] = [
-      [
-        { text: 'Date', style: 'tableHeader' },
-        { text: 'Description', style: 'tableHeader' },
-        { text: 'Montant', style: 'tableHeader', alignment: 'right' },
-      ],
-    ];
-
-    if (report.entries.length === 0) {
-      entriesBody.push([
-        {
-          text: 'Aucune entrée sur cette période.',
-          colSpan: 3,
-          italics: true,
-          color: '#64748b',
-        },
-        {},
-        {},
-      ]);
-    } else {
-      for (const row of report.entries) {
-        entriesBody.push([
-          formatDateDisplay(row.date),
-          row.description,
-          {
-            text: formatTND(row.amountMillimes, currency),
-            alignment: 'right',
-          },
-        ]);
-      }
-    }
-    entriesBody.push([
-      { text: 'Total des entrées', colSpan: 2, style: 'totalCell' },
-      {},
-      {
-        text: formatTND(report.summary.totalEntriesMillimes, currency),
-        alignment: 'right',
-        style: 'totalCell',
-      },
-    ]);
-
-    const extractsBody: TableCell[][] = [
-      [
-        { text: 'Date', style: 'tableHeader' },
-        { text: 'Description', style: 'tableHeader' },
-        { text: 'Catégorie', style: 'tableHeader' },
-        { text: 'Groupe', style: 'tableHeader' },
-        { text: 'Montant', style: 'tableHeader', alignment: 'right' },
-      ],
-    ];
-
-    if (report.extracts.length === 0) {
-      extractsBody.push([
-        {
-          text: 'Aucune sortie sur cette période.',
-          colSpan: 5,
-          italics: true,
-          color: '#64748b',
-        },
-        {},
-        {},
-        {},
-        {},
-      ]);
-    } else {
-      for (const row of report.extracts) {
-        extractsBody.push([
-          formatDateDisplay(row.date),
-          row.description,
-          row.categoryName,
-          row.groupName,
-          {
-            text: formatTND(row.amountMillimes, currency),
-            alignment: 'right',
-          },
-        ]);
-      }
-    }
-    extractsBody.push([
-      { text: 'Total des sorties', colSpan: 4, style: 'totalCell' },
-      {},
-      {},
-      {},
-      {
-        text: formatTND(report.summary.totalExtractsMillimes, currency),
-        alignment: 'right',
-        style: 'totalCell',
-      },
-    ]);
-
-    const breakdownBody: TableCell[][] = [
-      [
-        { text: 'Catégorie', style: 'tableHeader' },
-        { text: 'Total', style: 'tableHeader', alignment: 'right' },
-        { text: '% des sorties', style: 'tableHeader', alignment: 'right' },
-      ],
-    ];
-    if (report.categoryBreakdown.length === 0) {
-      breakdownBody.push([
-        {
-          text: 'Aucune répartition disponible.',
-          colSpan: 3,
-          italics: true,
-          color: '#64748b',
-        },
-        {},
-        {},
-      ]);
-    } else {
-      for (const item of report.categoryBreakdown) {
-        breakdownBody.push([
-          item.categoryName,
-          {
-            text: formatTND(item.totalMillimes, currency),
-            alignment: 'right',
-          },
-          { text: formatPercent(item.percentage), alignment: 'right' },
-        ]);
-      }
-    }
-
-    return [
-      header,
-      summaryBox,
-      { text: `Entrées (${report.entries.length})`, style: 'sectionTitle' },
-      {
-        table: { headerRows: 1, widths: [65, '*', 110], body: entriesBody },
-        layout: 'lightHorizontalLines',
-      },
-      { text: `Sorties (${report.extracts.length})`, style: 'sectionTitle' },
-      {
-        table: {
-          headerRows: 1,
-          widths: [60, '*', 85, 85, 100],
-          body: extractsBody,
-        },
-        layout: 'lightHorizontalLines',
-      },
-      { text: 'Répartition des sorties par catégorie', style: 'sectionTitle' },
-      {
-        table: { headerRows: 1, widths: ['*', 120, 90], body: breakdownBody },
-        layout: 'lightHorizontalLines',
-      },
-    ];
+    return content;
   }
 
   private buildCategoryContent(
@@ -437,104 +682,57 @@ export class PdfService {
     settings: SettingsView,
     logoDataUri: string | null,
     currency: string,
+    opts: ResolvedPdfOptions,
   ): Content[] {
-    const catLabel = `${report.category.name}${report.category.isArchived ? ' (archivé)' : ''}`;
-    const header = this.buildHeaderBlock(
-      `Rapport par catégorie : ${catLabel}`,
-      this.formatRangeLabel(report.from, report.to),
-      settings,
-      logoDataUri,
-    );
-
-    const summaryBox: Content = {
-      table: {
-        widths: ['*', '*', '*'],
-        body: [
-          [
-            { text: 'Total de la catégorie', style: 'tableHeader' },
-            { text: 'Total sorties (période)', style: 'tableHeader' },
-            { text: 'Part des sorties', style: 'tableHeader' },
-          ],
-          [
-            {
-              text: formatTND(report.summary.totalCategoryExtractsMillimes, currency),
-              alignment: 'right',
-              bold: true,
-            },
-            {
-              text: formatTND(report.summary.allPeriodExtractsMillimes, currency),
-              alignment: 'right',
-            },
-            {
-              text: formatPercent(report.summary.percentageOfAllExtracts),
-              alignment: 'right',
-              bold: true,
-            },
-          ],
-        ],
-      },
-      layout: 'lightHorizontalLines',
-    };
-
-    const extractsBody: TableCell[][] = [
-      [
-        { text: 'Date', style: 'tableHeader' },
-        { text: 'Description', style: 'tableHeader' },
-        { text: 'Groupe', style: 'tableHeader' },
-        { text: 'Montant', style: 'tableHeader', alignment: 'right' },
-      ],
+    const content: Content[] = [
+      this.buildHeaderBlock(
+        `Rapport catégorie : ${report.category.name}`,
+        this.formatRangeLabel(report.from, report.to),
+        settings,
+        logoDataUri,
+        opts,
+      ),
     ];
-    if (report.extracts.length === 0) {
-      extractsBody.push([
-        {
-          text: 'Aucune sortie pour cette catégorie.',
-          colSpan: 4,
-          italics: true,
-          color: '#64748b',
-        },
-        {},
-        {},
-        {},
-      ]);
-    } else {
-      for (const row of report.extracts) {
-        extractsBody.push([
-          formatDateDisplay(row.date),
-          row.description,
-          row.groupName,
+
+    if (opts.includeSummary) {
+      content.push(
+        this.buildSummaryCards([
           {
-            text: formatTND(row.amountMillimes, currency),
-            alignment: 'right',
+            label: 'Total catégorie',
+            value: `\u2212 ${formatTND(report.summary.totalCategoryExtractsMillimes, currency)}`,
+            fill: '#FFEEF1',
+            valueColor: '#E11D48',
           },
-        ]);
-      }
+          {
+            label: 'Total toutes sorties',
+            value: formatTND(report.summary.allPeriodExtractsMillimes, currency),
+            fill: '#F1F4FA',
+          },
+          {
+            label: 'Part des sorties',
+            value: formatPercent(report.summary.percentageOfAllExtracts),
+            fill: '#EEF0FF',
+            valueColor: '#4F46E5',
+          },
+          {
+            label: 'Nombre de lignes',
+            value: String(report.summary.count),
+            fill: '#F1F4FA',
+          },
+        ]),
+      );
     }
-    extractsBody.push([
-      { text: 'Total catégorie', colSpan: 3, style: 'totalCell' },
-      {},
-      {},
-      {
-        text: formatTND(report.summary.totalCategoryExtractsMillimes, currency),
-        alignment: 'right',
-        style: 'totalCell',
-      },
-    ]);
 
     const monthlyBody: TableCell[][] = [
       [
         { text: 'Mois', style: 'tableHeader' },
-        { text: 'Nombre de sorties', style: 'tableHeader', alignment: 'right' },
+        { text: 'Nombre', style: 'tableHeader', alignment: 'right' },
         { text: 'Sous-total', style: 'tableHeader', alignment: 'right' },
       ],
     ];
     if (report.subtotalsByMonth.length === 0) {
       monthlyBody.push([
-        {
-          text: 'Aucun sous-total mensuel.',
-          colSpan: 3,
-          italics: true,
-          color: '#64748b',
-        },
+        { text: 'Aucun sous-total mensuel.', colSpan: 3, italics: true, color: '#707A8F' },
         {},
         {},
       ]);
@@ -543,28 +741,31 @@ export class PdfService {
         monthlyBody.push([
           formatMonthLabel(m.month),
           { text: String(m.count), alignment: 'right' },
-          { text: formatTND(m.totalMillimes, currency), alignment: 'right' },
+          { text: formatTND(m.totalMillimes, currency), alignment: 'right', bold: true },
         ]);
       }
     }
 
-    return [
-      header,
-      summaryBox,
-      {
-        text: `Sorties de la catégorie (${report.extracts.length})`,
-        style: 'sectionTitle',
-      },
-      {
-        table: { headerRows: 1, widths: [65, '*', 100, 110], body: extractsBody },
-        layout: 'lightHorizontalLines',
-      },
+    content.push(
+      { text: `Détail des sorties (${report.extracts.length})`, style: 'sectionTitle' },
+      this.buildExtractsTable(
+        report.extracts,
+        report.summary.totalCategoryExtractsMillimes,
+        currency,
+        opts,
+        false,
+        true,
+        'Aucune sortie pour cette catégorie.',
+        'Total catégorie',
+      ),
       { text: 'Sous-totaux par mois', style: 'sectionTitle' },
       {
-        table: { headerRows: 1, widths: ['*', 110, 120], body: monthlyBody },
-        layout: 'lightHorizontalLines',
+        table: { headerRows: 1, widths: ['*', 80, 120], body: monthlyBody },
+        layout: SMOOTH_TABLE_LAYOUT,
       },
-    ];
+    );
+
+    return content;
   }
 
   private buildGroupContent(
@@ -572,148 +773,206 @@ export class PdfService {
     settings: SettingsView,
     logoDataUri: string | null,
     currency: string,
+    opts: ResolvedPdfOptions,
   ): Content[] {
-    const grpLabel = `${report.group.name}${report.group.isArchived ? ' (archivé)' : ''}`;
-    const header = this.buildHeaderBlock(
-      `Rapport par groupe : ${grpLabel}`,
-      this.formatRangeLabel(report.from, report.to),
-      settings,
-      logoDataUri,
+    const content: Content[] = [
+      this.buildHeaderBlock(
+        `Rapport groupe : ${report.group.name}`,
+        this.formatRangeLabel(report.from, report.to),
+        settings,
+        logoDataUri,
+        opts,
+      ),
+    ];
+
+    if (opts.includeSummary) {
+      content.push(
+        this.buildSummaryCards([
+          {
+            label: 'Montant du groupe',
+            value: formatTND(report.group.amountMillimes, currency),
+            fill: '#F1F4FA',
+          },
+          {
+            label: 'Total dépensé',
+            value: `\u2212 ${formatTND(report.summary.totalGroupExtractsMillimes, currency)}`,
+            fill: '#FFEEF1',
+            valueColor: '#E11D48',
+          },
+          {
+            label: 'Reste',
+            value: formatTND(report.group.remainingAmountMillimes, currency),
+            fill: '#EEF0FF',
+            valueColor: report.group.remainingAmountMillimes < 0 ? '#E11D48' : '#4F46E5',
+          },
+          {
+            label: 'Part des sorties',
+            value: formatPercent(report.summary.percentageOfAllExtracts),
+            fill: '#F1F4FA',
+          },
+        ]),
+      );
+    }
+
+    if (report.entries && report.entries.length > 0) {
+      const entriesTotal = report.entries.reduce((acc, e) => acc + e.amountMillimes, 0);
+      content.push(
+        { text: `Entrées du groupe (${report.entries.length})`, style: 'sectionTitle' },
+        this.buildEntriesTable(
+          report.entries,
+          entriesTotal,
+          currency,
+          opts,
+          false,
+          'Aucune entrée pour ce groupe.',
+          'Total entrées du groupe',
+        ),
+      );
+    }
+
+    content.push(
+      { text: `Sorties du groupe (${report.extracts.length})`, style: 'sectionTitle' },
+      this.buildExtractsTable(
+        report.extracts,
+        report.summary.totalGroupExtractsMillimes,
+        currency,
+        opts,
+        true,
+        false,
+        'Aucune sortie pour ce groupe.',
+        'Total groupe',
+      ),
+      { text: 'Sous-totaux par catégorie', style: 'sectionTitle' },
+      this.buildCategoryBreakdownTable(
+        report.subtotalsByCategory,
+        currency,
+        '% du groupe',
+        'Aucun sous-total par catégorie.',
+      ),
     );
 
-    const summaryBox: Content = {
-      table: {
-        widths: ['*', '*', '*', '*'],
-        body: [
-          [
-            { text: 'Montant du groupe', style: 'tableHeader' },
-            { text: 'Total dépensé', style: 'tableHeader' },
-            { text: 'Reste', style: 'tableHeader' },
-            { text: 'Part des sorties', style: 'tableHeader' },
-          ],
-          [
-            {
-              text: formatTND(report.group.amountMillimes, currency),
-              alignment: 'right',
-              bold: true,
-            },
-            {
-              text: formatTND(report.summary.totalGroupExtractsMillimes, currency),
-              alignment: 'right',
-              color: '#E11D48',
-              bold: true,
-            },
-            {
-              text: formatTND(report.group.remainingAmountMillimes, currency),
-              alignment: 'right',
-              bold: true,
-            },
-            {
-              text: formatPercent(report.summary.percentageOfAllExtracts),
-              alignment: 'right',
-              bold: true,
-            },
-          ],
-        ],
-      },
-      layout: 'lightHorizontalLines',
-    };
+    return content;
+  }
 
-    const extractsBody: TableCell[][] = [
-      [
-        { text: 'Date', style: 'tableHeader' },
-        { text: 'Description', style: 'tableHeader' },
-        { text: 'Catégorie', style: 'tableHeader' },
-        { text: 'Montant', style: 'tableHeader', alignment: 'right' },
-      ],
+  private buildEntriesListContent(
+    report: EntriesListReportData,
+    settings: SettingsView,
+    logoDataUri: string | null,
+    currency: string,
+    opts: ResolvedPdfOptions,
+  ): Content[] {
+    const content: Content[] = [
+      this.buildHeaderBlock(
+        'État des entrées',
+        this.formatRangeLabel(report.from, report.to, report.q),
+        settings,
+        logoDataUri,
+        opts,
+      ),
     ];
-    if (report.extracts.length === 0) {
-      extractsBody.push([
-        {
-          text: 'Aucune sortie pour ce groupe.',
-          colSpan: 4,
-          italics: true,
-          color: '#64748b',
-        },
-        {},
-        {},
-        {},
-      ]);
-    } else {
-      for (const row of report.extracts) {
-        extractsBody.push([
-          formatDateDisplay(row.date),
-          row.description,
-          row.categoryName,
+
+    if (opts.includeSummary) {
+      content.push(
+        this.buildSummaryCards([
           {
-            text: formatTND(row.amountMillimes, currency),
-            alignment: 'right',
+            label: 'Total des entrées',
+            value: `+ ${formatTND(report.summary.totalEntriesMillimes, currency)}`,
+            fill: '#E6FAF2',
+            valueColor: '#059669',
           },
-        ]);
-      }
-    }
-    extractsBody.push([
-      { text: 'Total groupe', colSpan: 3, style: 'totalCell' },
-      {},
-      {},
-      {
-        text: formatTND(report.summary.totalGroupExtractsMillimes, currency),
-        alignment: 'right',
-        style: 'totalCell',
-      },
-    ]);
-
-    const subtotalsBody: TableCell[][] = [
-      [
-        { text: 'Catégorie', style: 'tableHeader' },
-        { text: 'Nombre', style: 'tableHeader', alignment: 'right' },
-        { text: '% du groupe', style: 'tableHeader', alignment: 'right' },
-        { text: 'Sous-total', style: 'tableHeader', alignment: 'right' },
-      ],
-    ];
-    if (report.subtotalsByCategory.length === 0) {
-      subtotalsBody.push([
-        {
-          text: 'Aucun sous-total par catégorie.',
-          colSpan: 4,
-          italics: true,
-          color: '#64748b',
-        },
-        {},
-        {},
-        {},
-      ]);
-    } else {
-      for (const c of report.subtotalsByCategory) {
-        subtotalsBody.push([
-          c.categoryName,
-          { text: String(c.count), alignment: 'right' },
-          { text: formatPercent(c.percentage), alignment: 'right' },
-          { text: formatTND(c.totalMillimes, currency), alignment: 'right' },
-        ]);
-      }
+          {
+            label: "Nombre d'opérations",
+            value: String(report.summary.count),
+            fill: '#F1F4FA',
+          },
+          {
+            label: 'Moyenne par entrée',
+            value: formatTND(report.summary.averageMillimes, currency),
+            fill: '#EEF0FF',
+            valueColor: '#4F46E5',
+          },
+        ]),
+      );
     }
 
-    return [
-      header,
-      summaryBox,
-      {
-        text: `Sorties du groupe (${report.extracts.length})`,
-        style: 'sectionTitle',
-      },
-      {
-        table: { headerRows: 1, widths: [65, '*', 100, 110], body: extractsBody },
-        layout: 'lightHorizontalLines',
-      },
-      { text: 'Sous-totaux par catégorie', style: 'sectionTitle' },
-      {
-        table: {
-          headerRows: 1,
-          widths: ['*', 75, 85, 110],
-          body: subtotalsBody,
-        },
-        layout: 'lightHorizontalLines',
-      },
+    content.push(
+      { text: `Liste des entrées (${report.entries.length})`, style: 'sectionTitle' },
+      this.buildEntriesTable(
+        report.entries,
+        report.summary.totalEntriesMillimes,
+        currency,
+        opts,
+        true,
+        'Aucune entrée ne correspond aux critères sélectionnés.',
+        'Total des entrées',
+      ),
+    );
+
+    return content;
+  }
+
+  private buildExtractsListContent(
+    report: ExtractsListReportData,
+    settings: SettingsView,
+    logoDataUri: string | null,
+    currency: string,
+    opts: ResolvedPdfOptions,
+  ): Content[] {
+    const content: Content[] = [
+      this.buildHeaderBlock(
+        'État des sorties',
+        this.formatRangeLabel(report.from, report.to, report.q),
+        settings,
+        logoDataUri,
+        opts,
+      ),
     ];
+
+    if (opts.includeSummary) {
+      content.push(
+        this.buildSummaryCards([
+          {
+            label: 'Total des sorties',
+            value: `\u2212 ${formatTND(report.summary.totalExtractsMillimes, currency)}`,
+            fill: '#FFEEF1',
+            valueColor: '#E11D48',
+          },
+          {
+            label: "Nombre d'opérations",
+            value: String(report.summary.count),
+            fill: '#F1F4FA',
+          },
+          {
+            label: 'Moyenne par sortie',
+            value: formatTND(report.summary.averageMillimes, currency),
+            fill: '#EEF0FF',
+            valueColor: '#4F46E5',
+          },
+        ]),
+      );
+    }
+
+    content.push(
+      { text: `Liste des sorties (${report.extracts.length})`, style: 'sectionTitle' },
+      this.buildExtractsTable(
+        report.extracts,
+        report.summary.totalExtractsMillimes,
+        currency,
+        opts,
+        true,
+        true,
+        'Aucune sortie ne correspond aux critères sélectionnés.',
+        'Total des sorties',
+      ),
+      { text: 'Répartition par catégorie', style: 'sectionTitle' },
+      this.buildCategoryBreakdownTable(
+        report.categoryBreakdown,
+        currency,
+        '% des sorties',
+        'Aucune catégorie à afficher.',
+      ),
+    );
+
+    return content;
   }
 }

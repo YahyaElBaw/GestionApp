@@ -1,6 +1,7 @@
 import { http } from './http';
 
 export type ReportType = 'period' | 'category' | 'group';
+export type PdfExportType = ReportType | 'entries' | 'extracts';
 
 export interface ReportEntryRow {
   id: string;
@@ -95,24 +96,59 @@ export interface GroupReport {
 
 export type ReportPreviewData = PeriodReport | CategoryReport | GroupReport;
 
-export interface ReportQueryParams {
-  type: ReportType;
+export interface PdfCustomizationOptions {
+  includeLogo?: boolean;
+  includeCompanyInfo?: boolean;
+  includeSummary?: boolean;
+  includeDescriptions?: boolean;
+  includeCategory?: boolean;
+  includeGroup?: boolean;
+  includeGeneratedAt?: boolean;
+  customTitle?: string;
+  customNote?: string;
+}
+
+export interface ReportQueryParams extends PdfCustomizationOptions {
+  type: PdfExportType;
   from?: string;
   to?: string;
   categoryId?: string;
+  categoryIds?: string[];
   groupId?: string;
+  q?: string;
+  importBatchId?: string;
 }
 
 function buildCleanReportParams(params: ReportQueryParams): Record<string, string> {
   const out: Record<string, string> = { type: params.type };
   if (params.from) out.from = params.from;
   if (params.to) out.to = params.to;
-  if (params.categoryId && params.type === 'category') {
+  if (params.categoryIds && params.categoryIds.length > 0) {
+    out.categoryIds = params.categoryIds.join(',');
+  } else if (params.categoryId) {
     out.categoryId = params.categoryId;
   }
-  if (params.groupId && params.type === 'group') {
+  if (params.groupId) {
     out.groupId = params.groupId;
   }
+  if (params.q?.trim()) out.q = params.q.trim();
+  if (params.importBatchId) out.importBatchId = params.importBatchId;
+
+  if (params.includeLogo !== undefined) out.includeLogo = String(params.includeLogo);
+  if (params.includeCompanyInfo !== undefined) {
+    out.includeCompanyInfo = String(params.includeCompanyInfo);
+  }
+  if (params.includeSummary !== undefined) out.includeSummary = String(params.includeSummary);
+  if (params.includeDescriptions !== undefined) {
+    out.includeDescriptions = String(params.includeDescriptions);
+  }
+  if (params.includeCategory !== undefined) out.includeCategory = String(params.includeCategory);
+  if (params.includeGroup !== undefined) out.includeGroup = String(params.includeGroup);
+  if (params.includeGeneratedAt !== undefined) {
+    out.includeGeneratedAt = String(params.includeGeneratedAt);
+  }
+  if (params.customTitle?.trim()) out.customTitle = params.customTitle.trim();
+  if (params.customNote?.trim()) out.customNote = params.customNote.trim();
   return out;
 }
 

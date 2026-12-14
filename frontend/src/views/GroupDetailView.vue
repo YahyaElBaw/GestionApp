@@ -5,12 +5,13 @@ import { createEntryApi, deleteEntryApi, updateEntryApi } from '../api/entries.a
 import { createExtractApi, deleteExtractApi, updateExtractApi } from '../api/extracts.api';
 import { fetchGroupDetailApi, type GroupDetailResponse, type GroupScope } from '../api/groups.api';
 import { extractApiErrorMessage } from '../api/http';
-import { downloadReportPdfApi } from '../api/reports.api';
+import { type ReportQueryParams } from '../api/reports.api';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import DataTable from '../components/DataTable.vue';
 import Modal from '../components/Modal.vue';
 import MoneyInput from '../components/MoneyInput.vue';
 import MoneyText from '../components/MoneyText.vue';
+import PdfPreviewModal from '../components/PdfPreviewModal.vue';
 import StatCard from '../components/StatCard.vue';
 import { useAuthStore } from '../stores/auth';
 import { useCategoriesStore } from '../stores/categories';
@@ -46,7 +47,10 @@ const toastStore = useToastStore();
 const groupId = computed(() => String(route.params.id ?? ''));
 const loading = ref(true);
 const detail = ref<GroupDetailResponse | null>(null);
-const downloadingPdf = ref(false);
+const pdfModalOpen = ref(false);
+const pdfQueryParams = computed<ReportQueryParams | null>(() =>
+  detail.value ? { type: 'group', groupId: detail.value.group.id } : null,
+);
 
 // Unified table filters (default = 'all')
 const typeFilter = ref<'all' | 'entry' | 'extract'>('all');
@@ -185,30 +189,6 @@ async function toggleClosed(): Promise<void> {
     await loadDetail();
   } catch (err: unknown) {
     toastStore.error(extractApiErrorMessage(err, 'Impossible de modifier le statut du groupe.'));
-  }
-}
-
-async function handleDownloadPdf(): Promise<void> {
-  if (!detail.value) return;
-  downloadingPdf.value = true;
-  try {
-    const { blob, fileName } = await downloadReportPdfApi({
-      type: 'group',
-      groupId: detail.value.group.id,
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    toastStore.success(`PDF téléchargé (${fileName}).`);
-  } catch (err: unknown) {
-    toastStore.error(extractApiErrorMessage(err, 'Impossible de générer le rapport PDF.'));
-  } finally {
-    downloadingPdf.value = false;
   }
 }
 
@@ -438,13 +418,8 @@ onMounted(async () => {
         >
           {{ detail.group.isClosed ? 'Réouvrir' : 'Clôturer' }}
         </button>
-        <button
-          type="button"
-          :disabled="downloadingPdf"
-          class="rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm font-semibold text-text shadow-card hover:bg-surface-2 disabled:opacity-60"
-          @click="handleDownloadPdf"
-        >
-          {{ downloadingPdf ? 'PDF...' : 'Télécharger PDF' }}
+        <button type="button" class="btn btn-secondary" @click="pdfModalOpen = true">
+          Exporter PDF
         </button>
       </div>
     </div>
@@ -809,6 +784,13 @@ onMounted(async () => {
       :loading="deleting"
       @confirm="handleDeleteOperation"
       @close="deletingOp = null"
+    />
+    <PdfPreviewModal
+      :open="pdfModalOpen"
+      :title="detail ? `Aperçu PDF — ${detail.group.name}` : 'Aperçu PDF'"
+      :report-params="pdfQueryParams"
+      show-category-toggle
+      @close="pdfModalOpen = false"
     />
   </div>
 </template>
