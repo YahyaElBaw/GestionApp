@@ -63,6 +63,14 @@ function closeRevealModal(): void {
   revealError.value = null;
 }
 
+function switchToEditFromReveal(): void {
+  const target = revealTargetUser.value;
+  closeRevealModal();
+  if (target) {
+    openEditModal(target);
+  }
+}
+
 async function handleRevealPassword(): Promise<void> {
   if (!revealTargetUser.value) return;
   if (!revealAdminPassword.value) {
@@ -501,9 +509,17 @@ onMounted(() => {
 
         <div
           v-if="revealError"
-          class="rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense"
+          class="space-y-2 rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense"
         >
-          {{ revealError }}
+          <p>{{ revealError }}</p>
+          <button
+            v-if="revealError.includes('Modifier')"
+            type="button"
+            class="font-semibold underline hover:opacity-80"
+            @click="switchToEditFromReveal"
+          >
+            Ouvrir Modifier pour cet utilisateur →
+          </button>
         </div>
 
         <div class="flex justify-end gap-3 pt-1">
