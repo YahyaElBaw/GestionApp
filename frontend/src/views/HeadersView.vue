@@ -270,6 +270,63 @@ onMounted(() => {
       @close="modalOpen = false"
     >
       <form class="space-y-4" @submit.prevent="handleSubmit">
+        <!-- Live Header Design Preview -->
+        <div>
+          <p class="label">Aperçu en direct</p>
+          <div class="overflow-hidden rounded-xl border border-border bg-white p-4 text-slate-900 shadow-sm">
+            <div
+              class="mb-3 h-1 w-full rounded-full transition-colors"
+              :style="{ backgroundColor: formAccentColor }"
+            />
+            <div
+              class="flex items-start gap-3"
+              :class="{
+                'flex-row': formAlignment === 'left',
+                'flex-col items-center text-center': formAlignment === 'center',
+                'flex-row-reverse text-right': formAlignment === 'right',
+              }"
+            >
+              <img
+                v-if="formShowLogo && settingsStore.logoFullUrl"
+                :src="settingsStore.logoFullUrl"
+                alt="Logo"
+                class="h-11 w-11 shrink-0 rounded-lg border border-slate-200 object-contain p-0.5"
+              />
+              <div
+                v-else-if="formShowLogo"
+                class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 text-[10px] font-semibold text-slate-400"
+              >
+                LOGO
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-bold text-slate-900">
+                  {{ formTitle.trim() || 'Titre principal de votre en-tête' }}
+                </p>
+                <p
+                  v-if="formSubtitle.trim()"
+                  class="text-xs font-semibold"
+                  :style="{ color: formAccentColor }"
+                >
+                  {{ formSubtitle }}
+                </p>
+                <p
+                  v-if="formDetails.trim()"
+                  class="mt-1 whitespace-pre-line text-[11px] text-slate-600"
+                >
+                  {{ formDetails }}
+                </p>
+                <p class="mt-1.5 text-[10px] text-slate-400">
+                  Période : du 01/12/2026 au 31/12/2026
+                </p>
+              </div>
+            </div>
+            <div class="mt-3 border-t border-slate-200 pt-2.5 space-y-1.5 opacity-45">
+              <div class="h-2 w-2/5 rounded bg-slate-200" />
+              <div class="h-2 w-full rounded bg-slate-100" />
+            </div>
+          </div>
+        </div>
+
         <div>
           <label for="hdr-name" class="label">Nom du modèle</label>
           <input
