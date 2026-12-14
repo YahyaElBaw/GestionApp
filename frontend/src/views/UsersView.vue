@@ -7,6 +7,7 @@ import {
   createUserApi,
   deleteUserApi,
   fetchUsersApi,
+  revealAllUserPasswordsApi,
   revealUserPasswordApi,
   updateUserApi,
   type UserItem,
@@ -61,6 +62,55 @@ function closeRevealModal(): void {
   showRevealAdminPassword.value = false;
   revealedPassword.value = null;
   revealError.value = null;
+}
+
+// Bulk unlock all passwords state
+const allPasswordsUnlocked = ref(false);
+const revealedPasswordsMap = ref<Record<string, string | null>>({});
+const unlockAllModalOpen = ref(false);
+const unlockAllAdminPassword = ref('');
+const showUnlockAllPassword = ref(false);
+const unlockAllError = ref<string | null>(null);
+const unlockingAll = ref(false);
+
+function openUnlockAllModal(): void {
+  unlockAllAdminPassword.value = '';
+  showUnlockAllPassword.value = false;
+  unlockAllError.value = null;
+  unlockAllModalOpen.value = true;
+}
+
+function hideAllPasswords(): void {
+  allPasswordsUnlocked.value = false;
+  revealedPasswordsMap.value = {};
+}
+
+async function handleUnlockAllPasswords(): Promise<void> {
+  if (!unlockAllAdminPassword.value) {
+    unlockAllError.value = 'Veuillez saisir votre mot de passe administrateur.';
+    return;
+  }
+  unlockingAll.value = true;
+  unlockAllError.value = null;
+  try {
+    revealedPasswordsMap.value = await revealAllUserPasswordsApi(unlockAllAdminPassword.value);
+    allPasswordsUnlocked.value = true;
+    unlockAllModalOpen.value = false;
+    unlockAllAdminPassword.value = '';
+  } catch (err: unknown) {
+    unlockAllError.value = extractApiErrorMessage(err, 'Mot de passe administrateur incorrect.');
+  } finally {
+    unlockingAll.value = false;
+  }
+}
+
+async function copyText(value: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(value);
+    toastStore.success('Mot de passe copié.');
+  } catch {
+    toastStore.error('Impossible de copier automatiquement.');
+  }
 }
 
 function switchToEditFromReveal(): void {
@@ -196,14 +246,26 @@ async function handleSave(): Promise<void> {
           role: updated.role,
         };
       }
+      if (password.length > 0 && allPasswordsUnlocked.value) {
+        revealedPasswordsMap.value = {
+          ...revealedPasswordsMap.value,
+          [updated.id]: password,
+        };
+      }
       toastStore.success('Utilisateur mis à jour avec succès.');
     } else {
-      await createUserApi({
+      const created = await createUserApi({
         name,
         email,
         password,
         role: formRole.value,
       });
+      if (allPasswordsUnlocked.value) {
+        revealedPasswordsMap.value = {
+          ...revealedPasswordsMap.value,
+          [created.id]: password,
+        };
+      }
       toastStore.success('Utilisateur créé avec succès.');
     }
     modalOpen.value = false;
@@ -250,13 +312,24 @@ onMounted(() => {
           Gérez les comptes ayant accès à l'application et leurs rôles.
         </p>
       </div>
-      <button
-        type="button"
-        class="inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-card transition hover:bg-primary-hover"
-        @click="openCreateModal"
-      >
-        + Nouvel utilisateur
-      </button>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button
+          v-if="!allPasswordsUnlocked"
+          type="button"
+          class="btn btn-secondary"
+          @click="openUnlockAllModal"
+        >
+          <Eye :size="16" :stroke-width="1.75" />
+          <span>Afficher les mots de passe</span>
+        </button>
+        <button v-else type="button" class="btn btn-secondary" @click="hideAllPasswords">
+          <EyeOff :size="16" :stroke-width="1.75" />
+          <span>Masquer les mots de passe</span>
+        </button>
+        <button type="button" class="btn btn-primary" @click="openCreateModal">
+          + Nouvel utilisateur
+        </button>
+      </div>
     </div>
 
     <div
@@ -283,6 +356,7 @@ onMounted(() => {
               <th class="px-6 py-3.5">Adresse e-mail</th>
               <th class="px-6 py-3.5">Rôle</th>
               <th class="px-6 py-3.5">Créé le</th>
+              <th v-if="allPasswordsUnlocked" class="px-6 py-3.5">Mot de passe</th>
               <th class="px-6 py-3.5 text-right">Actions</th>
             </tr>
           </thead>
@@ -314,6 +388,33 @@ onMounted(() => {
               </td>
               <td class="px-6 py-4 font-mono text-xs text-muted">
                 {{ formatCreatedAt(item.createdAt) }}
+              </td>
+              <td v-if="allPasswordsUnlocked" class="px-6 py-4">
+                <div
+                  v-if="revealedPasswordsMap[item.id]"
+                  class="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-2.5 py-1"
+                >
+                  <code class="font-mono text-xs font-semibold text-text select-all">
+                    {{ revealedPasswordsMap[item.id] }}
+                  </code>
+                  <button
+                    type="button"
+                    class="text-muted hover:text-primary"
+                    title="Copier le mot de passe"
+                    aria-label="Copier le mot de passe"
+                    @click="copyText(revealedPasswordsMap[item.id]!)"
+                  >
+                    <Copy :size="13" :stroke-width="1.75" />
+                  </button>
+                </div>
+                <button
+                  v-else
+                  type="button"
+                  class="text-xs font-medium text-warning underline hover:opacity-80"
+                  @click="openEditModal(item)"
+                >
+                  Non défini (Définir)
+                </button>
               </td>
               <td class="px-6 py-4 text-right">
                 <div class="inline-flex items-center gap-2">
@@ -460,6 +561,66 @@ onMounted(() => {
           >
             <span v-if="saving">Enregistrement...</span>
             <span v-else>{{ editingUser ? 'Enregistrer' : 'Créer' }}</span>
+          </button>
+        </div>
+      </form>
+    </Modal>
+
+    <!-- Unlock All Passwords Modal -->
+    <Modal
+      :open="unlockAllModalOpen"
+      title="Afficher les mots de passe"
+      max-width-class="max-w-md"
+      @close="unlockAllModalOpen = false"
+    >
+      <form class="space-y-4" @submit.prevent="handleUnlockAllPasswords">
+        <div class="flex items-start gap-3 rounded-xl bg-primary-soft/60 p-3 text-xs text-text">
+          <KeyRound :size="18" class="mt-0.5 shrink-0 text-primary" />
+          <p>
+            Veuillez saisir votre <strong>mot de passe administrateur</strong> pour afficher les
+            mots de passe de tous les utilisateurs.
+          </p>
+        </div>
+
+        <div>
+          <label for="unlock-all-admin-pwd" class="label">Mot de passe administrateur</label>
+          <div class="relative">
+            <input
+              id="unlock-all-admin-pwd"
+              v-model="unlockAllAdminPassword"
+              :type="showUnlockAllPassword ? 'text' : 'password'"
+              required
+              autocomplete="current-password"
+              placeholder="Votre mot de passe admin"
+              class="input pr-10"
+            />
+            <button
+              type="button"
+              class="absolute inset-y-0 right-0 flex items-center pr-3 text-muted hover:text-text"
+              :aria-label="
+                showUnlockAllPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
+              "
+              @click="showUnlockAllPassword = !showUnlockAllPassword"
+            >
+              <EyeOff v-if="showUnlockAllPassword" :size="18" :stroke-width="1.75" />
+              <Eye v-else :size="18" :stroke-width="1.75" />
+            </button>
+          </div>
+        </div>
+
+        <div
+          v-if="unlockAllError"
+          class="rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense"
+        >
+          {{ unlockAllError }}
+        </div>
+
+        <div class="flex justify-end gap-3 pt-1">
+          <button type="button" class="btn btn-secondary" @click="unlockAllModalOpen = false">
+            Annuler
+          </button>
+          <button type="submit" class="btn btn-primary" :disabled="unlockingAll">
+            {{ unlockingAll ? 'Vérification...' : 'Afficher tous' }}
           </button>
         </div>
       </form>

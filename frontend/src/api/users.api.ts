@@ -49,3 +49,13 @@ export async function revealUserPasswordApi(id: string, adminPassword: string): 
   });
   return data.password;
 }
+
+export async function revealAllUserPasswordsApi(
+  adminPassword: string,
+): Promise<Record<string, string | null>> {
+  const { data } = await http.post<{ passwords: Record<string, string | null> }>(
+    '/users/reveal-passwords',
+    { adminPassword },
+  );
+  return data.passwords;
+}

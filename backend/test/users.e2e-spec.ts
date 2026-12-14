@@ -144,6 +144,21 @@ describe('Users Management (e2e)', () => {
       .expect(200);
     expect(revealRes.body.password).toBe('userpass123');
 
+    // 5c. Admin can reveal all users' passwords at once with valid admin password
+    await userAgent
+      .post('/api/users/reveal-passwords')
+      .send({ adminPassword: 'userpass123' })
+      .expect(403);
+    await adminAgent
+      .post('/api/users/reveal-passwords')
+      .send({ adminPassword: 'wrong-password' })
+      .expect(403);
+    const revealAllRes = await adminAgent
+      .post('/api/users/reveal-passwords')
+      .send({ adminPassword: 'adminpassword' })
+      .expect(200);
+    expect(revealAllRes.body.passwords[standardUserId]).toBe('userpass123');
+
     // 6. Admin cannot delete own account (400)
     await adminAgent.delete(`/api/users/${adminId}`).expect(400);
 

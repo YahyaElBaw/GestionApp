@@ -258,6 +258,37 @@ export class UsersService implements OnModuleInit {
     return { password: this.decryptPassword(target.passwordEncrypted) };
   }
 
+  async revealAllPasswords(
+    adminPassword: string,
+    actorUserId: string,
+  ): Promise<{ passwords: Record<string, string | null> }> {
+    const actor = await this.findById(actorUserId);
+    if (!actor || actor.role !== 'admin') {
+      throw new ForbiddenException('Accès refusé');
+    }
+
+    const validAdmin = await bcrypt.compare(adminPassword, actor.passwordHash);
+    if (!validAdmin) {
+      throw new ForbiddenException('Mot de passe administrateur incorrect');
+    }
+
+    const users = await this.userModel.find().exec();
+    const passwords: Record<string, string | null> = {};
+    for (const u of users) {
+      if (u.passwordEncrypted) {
+        try {
+          passwords[u._id.toString()] = this.decryptPassword(u.passwordEncrypted);
+        } catch {
+          passwords[u._id.toString()] = null;
+        }
+      } else {
+        passwords[u._id.toString()] = null;
+      }
+    }
+
+    return { passwords };
+  }
+
   async remove(id: string, actorUserId: string): Promise<{ deleted: true }> {
     const user = await this.findById(id);
     if (!user) {

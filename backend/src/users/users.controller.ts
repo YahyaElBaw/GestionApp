@@ -58,6 +58,19 @@ export class UsersController {
     return { user };
   }
 
+  @Post('reveal-passwords')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Reveal all available user passwords after verifying admin password (admin only)',
+  })
+  @ApiOkResponse({ description: 'Map of userId to decrypted password or null' })
+  revealAllPasswords(
+    @Body() dto: RevealPasswordDto,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ) {
+    return this.usersService.revealAllPasswords(dto.adminPassword, currentUser.userId);
+  }
+
   @Post(':id/reveal-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
