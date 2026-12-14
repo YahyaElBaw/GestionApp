@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
+import { DEFAULT_API_BASE_URL } from '../api/http';
 import {
   fetchSettingsApi,
   updateSettingsApi,
@@ -17,7 +18,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const logoFullUrl = computed(() => {
     const rel = settings.value?.logoUrl;
     if (!rel) return null;
-    const apiBase = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000/api';
+    const apiBase = import.meta.env.VITE_API_BASE_URL ?? DEFAULT_API_BASE_URL;
     return `${apiBase.replace(/\/$/, '')}${rel}`;
   });
 
