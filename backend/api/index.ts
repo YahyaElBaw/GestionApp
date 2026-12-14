@@ -26,5 +26,9 @@ export default async function handler(req: Request, res: Response): Promise<void
     return;
   }
   await ensureInitialized();
+  if (req.url === '/' || req.url === '') {
+    res.status(200).json({ status: 'ok', service: 'gestion-api', health: '/api/health' });
+    return;
+  }
   server(req, res);
 }
