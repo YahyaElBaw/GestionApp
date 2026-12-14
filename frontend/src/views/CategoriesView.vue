@@ -9,19 +9,6 @@ import { useAuthStore } from '../stores/auth';
 import { useCategoriesStore } from '../stores/categories';
 import { useToastStore } from '../stores/toast';
 
-const PRESET_COLORS = [
-  '#6366f1',
-  '#10b981',
-  '#f59e0b',
-  '#3b82f6',
-  '#06b6d4',
-  '#8b5cf6',
-  '#f97316',
-  '#ec4899',
-  '#ef4444',
-  '#64748b',
-];
-
 const categoriesStore = useCategoriesStore();
 const authStore = useAuthStore();
 const isAdmin = computed(() => authStore.user?.role === 'admin');
@@ -260,29 +247,16 @@ async function handleDelete(): Promise<void> {
 
         <div>
           <label class="block text-sm font-medium text-text">Couleur</label>
-          <div class="mt-2 flex flex-wrap items-center gap-2">
-            <button
-              v-for="preset in PRESET_COLORS"
-              :key="preset"
-              type="button"
-              class="h-7 w-7 rounded-full border-2 transition"
-              :class="
-                formColor.toLowerCase() === preset.toLowerCase()
-                  ? 'border-slate-900 scale-110'
-                  : 'border-transparent'
-              "
-              :style="{ backgroundColor: preset }"
-              @click="formColor = preset"
-            />
+          <div class="mt-2">
             <label
-              class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-2 py-1 text-xs font-mono text-text hover:border-primary/50"
-              title="Couleur personnalisée"
+              class="inline-flex cursor-pointer items-center gap-2 rounded-control border border-border-strong bg-surface px-3 py-2 text-xs font-mono text-text hover:border-primary/50"
+              title="Choisir une couleur"
             >
               <input
                 v-model="formColor"
                 type="color"
-                aria-label="Couleur personnalisée"
-                class="h-5 w-6 cursor-pointer border-0 bg-transparent p-0"
+                aria-label="Couleur de la catégorie"
+                class="h-6 w-8 cursor-pointer border-0 bg-transparent p-0"
               />
               <span class="uppercase">{{ formColor }}</span>
             </label>
