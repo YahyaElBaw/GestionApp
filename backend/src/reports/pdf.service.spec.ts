@@ -1,7 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { SettingsService } from '../settings/settings.service';
 import { PdfService } from './pdf.service';
-import { CategoryReportData, GroupReportData, PeriodReportData } from './reports.service';
+import {
+  CategoryReportData,
+  EntriesListReportData,
+  ExtractsListReportData,
+  GroupReportData,
+  PeriodReportData,
+} from './reports.service';
 
 describe('PdfService', () => {
   let pdfService: PdfService;
@@ -145,5 +151,55 @@ describe('PdfService', () => {
       'rapport-period-2026-11-01-2026-11-30.pdf',
     );
     expect(pdfService.buildPdfFileName(catReport)).toBe('rapport-category-debut-fin.pdf');
+
+    const entriesReport: EntriesListReportData = {
+      type: 'entries',
+      from: null,
+      to: null,
+      q: null,
+      summary: {
+        totalEntries: '1250.500',
+        totalEntriesMillimes: 1250500,
+        count: 1,
+        average: '1250.500',
+        averageMillimes: 1250500,
+      },
+      entries: periodReport.entries,
+    };
+
+    const extractsReport: ExtractsListReportData = {
+      type: 'extracts',
+      from: null,
+      to: null,
+      q: null,
+      summary: {
+        totalExtracts: '350.000',
+        totalExtractsMillimes: 350000,
+        count: 1,
+        average: '350.000',
+        averageMillimes: 350000,
+      },
+      extracts: periodReport.extracts,
+      categoryBreakdown: periodReport.categoryBreakdown,
+    };
+
+    for (const r of [entriesReport, extractsReport]) {
+      const buf = await pdfService.generateReportPdf(r, {
+        includeCompanyName: false,
+        includeFilterInfo: false,
+        includeFooter: false,
+        useCustomHeader: true,
+        customHeader: {
+          title: 'En-tête test',
+          subtitle: 'Sous-titre',
+          details: 'Détails',
+          alignment: 'center',
+          accentColor: '#4F46E5',
+          showLogo: false,
+        },
+      });
+      expect(buf.slice(0, 5).toString()).toBe('%PDF-');
+      expect(buf.length).toBeGreaterThan(1500);
+    }
   });
 });

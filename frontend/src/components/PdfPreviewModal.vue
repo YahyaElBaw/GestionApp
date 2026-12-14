@@ -152,7 +152,22 @@ async function generatePreview(): Promise<void> {
     previewUrl.value = URL.createObjectURL(blob);
   } catch (err: unknown) {
     if (seq !== requestSeq) return;
-    error.value = extractApiErrorMessage(err, "Impossible de générer l'aperçu PDF.");
+    let message = extractApiErrorMessage(err, "Impossible de générer l'aperçu PDF.");
+    const maybeAxios = err as { response?: { data?: unknown } };
+    if (maybeAxios.response?.data instanceof Blob) {
+      try {
+        const text = await maybeAxios.response.data.text();
+        const parsed = JSON.parse(text) as { message?: string | string[] };
+        if (Array.isArray(parsed.message) && parsed.message.length > 0) {
+          message = parsed.message[0];
+        } else if (typeof parsed.message === 'string' && parsed.message.trim()) {
+          message = parsed.message;
+        }
+      } catch {
+        // Keep fallback message
+      }
+    }
+    error.value = message;
   } finally {
     if (seq === requestSeq) {
       loading.value = false;
