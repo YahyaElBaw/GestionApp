@@ -263,7 +263,9 @@ onMounted(() => {
         <!-- Live Header Design Preview -->
         <div>
           <p class="label">Aperçu en direct</p>
-          <div class="overflow-hidden rounded-xl border border-border bg-white p-4 text-slate-900 shadow-sm">
+          <div
+            class="overflow-hidden rounded-xl border border-border bg-white p-4 text-slate-900 shadow-sm"
+          >
             <div
               class="mb-3 h-1 w-full rounded-full transition-colors"
               :style="{ backgroundColor: formAccentColor }"

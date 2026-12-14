@@ -39,6 +39,11 @@ export interface PdfRenderOptions {
   includeCategory?: boolean;
   includeGroup?: boolean;
   includeGeneratedAt?: boolean;
+  includeFilterInfo?: boolean;
+  includeEntriesSection?: boolean;
+  includeExtractsSection?: boolean;
+  includeBreakdown?: boolean;
+  includeFooter?: boolean;
   customTitle?: string;
   customNote?: string;
   useCustomHeader?: boolean;
@@ -54,6 +59,11 @@ interface ResolvedPdfOptions {
   includeCategory: boolean;
   includeGroup: boolean;
   includeGeneratedAt: boolean;
+  includeFilterInfo: boolean;
+  includeEntriesSection: boolean;
+  includeExtractsSection: boolean;
+  includeBreakdown: boolean;
+  includeFooter: boolean;
   customTitle?: string;
   customNote?: string;
   useCustomHeader: boolean;
@@ -143,6 +153,11 @@ function resolveOptions(options?: PdfRenderOptions): ResolvedPdfOptions {
     includeCategory: options?.includeCategory ?? true,
     includeGroup: options?.includeGroup ?? true,
     includeGeneratedAt: options?.includeGeneratedAt ?? true,
+    includeFilterInfo: options?.includeFilterInfo ?? true,
+    includeEntriesSection: options?.includeEntriesSection ?? true,
+    includeExtractsSection: options?.includeExtractsSection ?? true,
+    includeBreakdown: options?.includeBreakdown ?? true,
+    includeFooter: options?.includeFooter ?? true,
     customTitle: options?.customTitle?.trim() || undefined,
     customNote: options?.customNote?.trim() || undefined,
     useCustomHeader: options?.useCustomHeader ?? false,
@@ -222,13 +237,15 @@ export class PdfService {
         });
       }
       if (headerLines.length === 0) {
-        headerLines.push({
-          text: filterDescription,
-          fontSize: 9,
-          color: '#4B5569',
-          alignment: align,
-        });
-      } else {
+        if (opts.includeFilterInfo) {
+          headerLines.push({
+            text: filterDescription,
+            fontSize: 9,
+            color: '#4B5569',
+            alignment: align,
+          });
+        }
+      } else if (opts.includeFilterInfo) {
         headerLines.push({
           text: filterDescription,
           fontSize: 8.5,
@@ -330,10 +347,10 @@ export class PdfService {
           ? { stack: companyLines }
           : { text: '' };
 
-    const rightStack: Content[] = [
-      { text: title, style: 'reportTitle' },
-      { text: filterDescription, style: 'filterMeta' },
-    ];
+    const rightStack: Content[] = [{ text: title, style: 'reportTitle' }];
+    if (opts.includeFilterInfo) {
+      rightStack.push({ text: filterDescription, style: 'filterMeta' });
+    }
     if (opts.includeGeneratedAt) {
       rightStack.push({
         text: `Généré le ${formatGeneratedAt()}`,
@@ -669,21 +686,23 @@ export class PdfService {
         fontSize: 9,
         color: '#111827',
       },
-      footer: (currentPage: number, pageCount: number): Content => ({
-        columns: [
-          {
-            text: settings.companyName || 'Gestion',
-            alignment: 'left',
-            style: 'footerText',
-          },
-          {
-            text: `Page ${currentPage} / ${pageCount}`,
-            alignment: 'right',
-            style: 'footerText',
-          },
-        ],
-        margin: [40, 14, 40, 0],
-      }),
+      footer: opts.includeFooter
+        ? (currentPage: number, pageCount: number): Content => ({
+            columns: [
+              {
+                text: settings.companyName || 'Gestion',
+                alignment: 'left',
+                style: 'footerText',
+              },
+              {
+                text: `Page ${currentPage} / ${pageCount}`,
+                alignment: 'right',
+                style: 'footerText',
+              },
+            ],
+            margin: [40, 14, 40, 0],
+          })
+        : undefined,
       content: bodyContent,
       styles: {
         companyName: { fontSize: 13, bold: true, color: '#111827' },
@@ -777,36 +796,48 @@ export class PdfService {
       );
     }
 
-    content.push(
-      { text: `Entrées (${report.entries.length})`, style: 'sectionTitle' },
-      this.buildEntriesTable(
-        report.entries,
-        report.summary.totalEntriesMillimes,
-        currency,
-        opts,
-        false,
-        'Aucune entrée sur cette période.',
-        'Total des entrées',
-      ),
-      { text: `Sorties (${report.extracts.length})`, style: 'sectionTitle' },
-      this.buildExtractsTable(
-        report.extracts,
-        report.summary.totalExtractsMillimes,
-        currency,
-        opts,
-        true,
-        true,
-        'Aucune sortie sur cette période.',
-        'Total des sorties',
-      ),
-      { text: 'Sous-totaux par catégorie', style: 'sectionTitle' },
-      this.buildCategoryBreakdownTable(
-        report.categoryBreakdown,
-        currency,
-        '% des sorties',
-        'Aucune sortie catégorisée sur cette période.',
-      ),
-    );
+    if (opts.includeEntriesSection) {
+      content.push(
+        { text: `Entrées (${report.entries.length})`, style: 'sectionTitle' },
+        this.buildEntriesTable(
+          report.entries,
+          report.summary.totalEntriesMillimes,
+          currency,
+          opts,
+          false,
+          'Aucune entrée sur cette période.',
+          'Total des entrées',
+        ),
+      );
+    }
+
+    if (opts.includeExtractsSection) {
+      content.push(
+        { text: `Sorties (${report.extracts.length})`, style: 'sectionTitle' },
+        this.buildExtractsTable(
+          report.extracts,
+          report.summary.totalExtractsMillimes,
+          currency,
+          opts,
+          true,
+          true,
+          'Aucune sortie sur cette période.',
+          'Total des sorties',
+        ),
+      );
+    }
+
+    if (opts.includeBreakdown) {
+      content.push(
+        { text: 'Sous-totaux par catégorie', style: 'sectionTitle' },
+        this.buildCategoryBreakdownTable(
+          report.categoryBreakdown,
+          currency,
+          '% des sorties',
+          'Aucune sortie catégorisée sur cette période.',
+        ),
+      );
+    }
 
     return content;
   }
@@ -892,12 +923,17 @@ export class PdfService {
         'Aucune sortie pour cette catégorie.',
         'Total catégorie',
       ),
-      { text: 'Sous-totaux par mois', style: 'sectionTitle' },
-      {
-        table: { headerRows: 1, widths: ['*', 80, 120], body: monthlyBody },
-        layout: SMOOTH_TABLE_LAYOUT,
-      },
     );
+
+    if (opts.includeBreakdown) {
+      content.push(
+        { text: 'Sous-totaux par mois', style: 'sectionTitle' },
+        {
+          table: { headerRows: 1, widths: ['*', 80, 120], body: monthlyBody },
+          layout: SMOOTH_TABLE_LAYOUT,
+        },
+      );
+    }
 
     return content;
   }
@@ -948,7 +984,7 @@ export class PdfService {
       );
     }
 
-    if (report.entries && report.entries.length > 0) {
+    if (opts.includeEntriesSection && report.entries && report.entries.length > 0) {
       const entriesTotal = report.entries.reduce((acc, e) => acc + e.amountMillimes, 0);
       content.push(
         { text: `Entrées du groupe (${report.entries.length})`, style: 'sectionTitle' },
@@ -964,26 +1000,33 @@ export class PdfService {
       );
     }
 
-    content.push(
-      { text: `Sorties du groupe (${report.extracts.length})`, style: 'sectionTitle' },
-      this.buildExtractsTable(
-        report.extracts,
-        report.summary.totalGroupExtractsMillimes,
-        currency,
-        opts,
-        true,
-        false,
-        'Aucune sortie pour ce groupe.',
-        'Total groupe',
-      ),
-      { text: 'Sous-totaux par catégorie', style: 'sectionTitle' },
-      this.buildCategoryBreakdownTable(
-        report.subtotalsByCategory,
-        currency,
-        '% du groupe',
-        'Aucun sous-total par catégorie.',
-      ),
-    );
+    if (opts.includeExtractsSection) {
+      content.push(
+        { text: `Sorties du groupe (${report.extracts.length})`, style: 'sectionTitle' },
+        this.buildExtractsTable(
+          report.extracts,
+          report.summary.totalGroupExtractsMillimes,
+          currency,
+          opts,
+          true,
+          false,
+          'Aucune sortie pour ce groupe.',
+          'Total groupe',
+        ),
+      );
+    }
+
+    if (opts.includeBreakdown) {
+      content.push(
+        { text: 'Sous-totaux par catégorie', style: 'sectionTitle' },
+        this.buildCategoryBreakdownTable(
+          report.subtotalsByCategory,
+          currency,
+          '% du groupe',
+          'Aucun sous-total par catégorie.',
+        ),
+      );
+    }
 
     return content;
   }
@@ -1098,14 +1141,19 @@ export class PdfService {
         'Aucune sortie ne correspond aux critères sélectionnés.',
         'Total des sorties',
       ),
-      { text: 'Répartition par catégorie', style: 'sectionTitle' },
-      this.buildCategoryBreakdownTable(
-        report.categoryBreakdown,
-        currency,
-        '% des sorties',
-        'Aucune catégorie à afficher.',
-      ),
     );
+
+    if (opts.includeBreakdown) {
+      content.push(
+        { text: 'Répartition par catégorie', style: 'sectionTitle' },
+        this.buildCategoryBreakdownTable(
+          report.categoryBreakdown,
+          currency,
+          '% des sorties',
+          'Aucune catégorie à afficher.',
+        ),
+      );
+    }
 
     return content;
   }

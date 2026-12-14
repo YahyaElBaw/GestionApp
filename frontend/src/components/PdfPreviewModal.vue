@@ -35,12 +35,22 @@ const includeCompanyInfo = ref(true);
 const includeGeneratedAt = ref(true);
 const customTitle = ref('');
 
-// Content toggles
+// Content & section toggles
 const includeSummary = ref(true);
 const includeDescriptions = ref(true);
 const includeCategory = ref(true);
 const includeGroup = ref(true);
+const includeFilterInfo = ref(true);
+const includeEntriesSection = ref(true);
+const includeExtractsSection = ref(true);
+const includeBreakdown = ref(true);
+const includeFooter = ref(true);
 const customNote = ref('');
+
+const hasEntriesAndExtractsSection = computed(
+  () => props.reportParams?.type === 'period' || props.reportParams?.type === 'group',
+);
+const hasBreakdownSection = computed(() => props.reportParams?.type !== 'entries');
 
 // Custom header ("Détails personnalisés") mode
 const useCustomHeader = ref(false);
@@ -115,6 +125,11 @@ async function generatePreview(): Promise<void> {
       includeCategory: includeCategory.value,
       includeGroup: includeGroup.value,
       includeGeneratedAt: includeGeneratedAt.value,
+      includeFilterInfo: includeFilterInfo.value,
+      includeEntriesSection: includeEntriesSection.value,
+      includeExtractsSection: includeExtractsSection.value,
+      includeBreakdown: includeBreakdown.value,
+      includeFooter: includeFooter.value,
       customTitle: !useCustomHeader.value ? customTitle.value.trim() || undefined : undefined,
       customNote: customNote.value.trim() || undefined,
       useCustomHeader: useCustomHeader.value,
@@ -178,6 +193,11 @@ watch(
     includeCategory,
     includeGroup,
     includeGeneratedAt,
+    includeFilterInfo,
+    includeEntriesSection,
+    includeExtractsSection,
+    includeBreakdown,
+    includeFooter,
     useCustomHeader,
     selectedHeaderId,
     customHeaderAlign,
@@ -478,6 +498,103 @@ onUnmounted(() => {
                 :class="includeGroup ? 'translate-x-6' : 'translate-x-1'"
               />
             </button>
+          </div>
+
+          <div class="border-t border-border pt-3 space-y-2.5">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-muted">
+              Sections du PDF
+            </h4>
+
+            <div class="flex items-center justify-between gap-2 text-sm">
+              <span class="text-text">Période / filtres</span>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="includeFilterInfo"
+                class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors"
+                :class="includeFilterInfo ? 'bg-primary' : 'bg-border-strong'"
+                @click="includeFilterInfo = !includeFilterInfo"
+              >
+                <span
+                  class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
+                  :class="includeFilterInfo ? 'translate-x-6' : 'translate-x-1'"
+                />
+              </button>
+            </div>
+
+            <div
+              v-if="hasEntriesAndExtractsSection"
+              class="flex items-center justify-between gap-2 text-sm"
+            >
+              <span class="text-text">Section Entrées</span>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="includeEntriesSection"
+                class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors"
+                :class="includeEntriesSection ? 'bg-primary' : 'bg-border-strong'"
+                @click="includeEntriesSection = !includeEntriesSection"
+              >
+                <span
+                  class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
+                  :class="includeEntriesSection ? 'translate-x-6' : 'translate-x-1'"
+                />
+              </button>
+            </div>
+
+            <div
+              v-if="hasEntriesAndExtractsSection"
+              class="flex items-center justify-between gap-2 text-sm"
+            >
+              <span class="text-text">Section Sorties</span>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="includeExtractsSection"
+                class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors"
+                :class="includeExtractsSection ? 'bg-primary' : 'bg-border-strong'"
+                @click="includeExtractsSection = !includeExtractsSection"
+              >
+                <span
+                  class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
+                  :class="includeExtractsSection ? 'translate-x-6' : 'translate-x-1'"
+                />
+              </button>
+            </div>
+
+            <div v-if="hasBreakdownSection" class="flex items-center justify-between gap-2 text-sm">
+              <span class="text-text">Sous-totaux / Répartition</span>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="includeBreakdown"
+                class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors"
+                :class="includeBreakdown ? 'bg-primary' : 'bg-border-strong'"
+                @click="includeBreakdown = !includeBreakdown"
+              >
+                <span
+                  class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
+                  :class="includeBreakdown ? 'translate-x-6' : 'translate-x-1'"
+                />
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 text-sm">
+              <span class="text-text">Pied de page (Page X/Y)</span>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="includeFooter"
+                class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors"
+                :class="includeFooter ? 'bg-primary' : 'bg-border-strong'"
+                @click="includeFooter = !includeFooter"
+              >
+                <span
+                  class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
+                  :class="includeFooter ? 'translate-x-6' : 'translate-x-1'"
+                />
+              </button>
+            </div>
           </div>
 
           <div class="pt-1">

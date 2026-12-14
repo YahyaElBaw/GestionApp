@@ -105,6 +105,11 @@ export interface PdfCustomizationOptions {
   includeCategory?: boolean;
   includeGroup?: boolean;
   includeGeneratedAt?: boolean;
+  includeFilterInfo?: boolean;
+  includeEntriesSection?: boolean;
+  includeExtractsSection?: boolean;
+  includeBreakdown?: boolean;
+  includeFooter?: boolean;
   customTitle?: string;
   customNote?: string;
   useCustomHeader?: boolean;
@@ -158,6 +163,21 @@ function buildCleanReportParams(params: ReportQueryParams): Record<string, strin
   if (params.includeGroup !== undefined) out.includeGroup = String(params.includeGroup);
   if (params.includeGeneratedAt !== undefined) {
     out.includeGeneratedAt = String(params.includeGeneratedAt);
+  }
+  if (params.includeFilterInfo !== undefined) {
+    out.includeFilterInfo = String(params.includeFilterInfo);
+  }
+  if (params.includeEntriesSection !== undefined) {
+    out.includeEntriesSection = String(params.includeEntriesSection);
+  }
+  if (params.includeExtractsSection !== undefined) {
+    out.includeExtractsSection = String(params.includeExtractsSection);
+  }
+  if (params.includeBreakdown !== undefined) {
+    out.includeBreakdown = String(params.includeBreakdown);
+  }
+  if (params.includeFooter !== undefined) {
+    out.includeFooter = String(params.includeFooter);
   }
   if (params.customTitle?.trim()) out.customTitle = params.customTitle.trim();
   if (params.customNote?.trim()) out.customNote = params.customNote.trim();
