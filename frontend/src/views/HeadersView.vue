@@ -266,7 +266,7 @@ onMounted(() => {
     <Modal
       :open="modalOpen"
       :title="editingItem ? 'Modifier l’en-tête' : 'Nouvel en-tête PDF'"
-      max-width-class="max-w-2xl"
+      max-width-class="max-w-4xl"
       @close="modalOpen = false"
     >
       <form class="space-y-4" @submit.prevent="handleSubmit">
@@ -327,147 +327,155 @@ onMounted(() => {
           </div>
         </div>
 
-        <div>
-          <label for="hdr-name" class="label">Nom du modèle</label>
-          <input
-            id="hdr-name"
-            v-model="formName"
-            type="text"
-            required
-            maxlength="80"
-            placeholder="Ex. En-tête Officiel"
-            class="input"
-          />
-        </div>
+        <div class="grid gap-5 md:grid-cols-2">
+          <!-- Left Column -->
+          <div class="space-y-4">
+            <div>
+              <label for="hdr-name" class="label">Nom du modèle</label>
+              <input
+                id="hdr-name"
+                v-model="formName"
+                type="text"
+                required
+                maxlength="80"
+                placeholder="Ex. En-tête Officiel"
+                class="input"
+              />
+            </div>
 
-        <div>
-          <label for="hdr-title" class="label">Titre principal</label>
-          <input
-            id="hdr-title"
-            v-model="formTitle"
-            type="text"
-            required
-            maxlength="140"
-            placeholder="Ex. SOCIÉTÉ GESTION SARL"
-            class="input"
-          />
-        </div>
+            <div>
+              <label for="hdr-title" class="label">Titre principal</label>
+              <input
+                id="hdr-title"
+                v-model="formTitle"
+                type="text"
+                required
+                maxlength="140"
+                placeholder="Ex. SOCIÉTÉ GESTION SARL"
+                class="input"
+              />
+            </div>
 
-        <div>
-          <label for="hdr-subtitle" class="label">Sous-titre (optionnel)</label>
-          <input
-            id="hdr-subtitle"
-            v-model="formSubtitle"
-            type="text"
-            maxlength="160"
-            placeholder="Ex. Direction Administrative & Financière"
-            class="input"
-          />
-        </div>
-
-        <div>
-          <label for="hdr-details" class="label">Détails / Coordonnées (optionnel)</label>
-          <textarea
-            id="hdr-details"
-            v-model="formDetails"
-            rows="3"
-            maxlength="500"
-            placeholder="Adresse, Matricule Fiscal, Téléphone, Email..."
-            class="w-full rounded-control border border-border-strong bg-surface px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          />
-        </div>
-
-        <div class="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label class="label">Alignement</label>
-            <div class="grid grid-cols-3 gap-1.5 rounded-xl bg-surface-2 p-1">
-              <button
-                v-for="opt in [
-                  { value: 'left', label: 'Gauche' },
-                  { value: 'center', label: 'Centré' },
-                  { value: 'right', label: 'Droite' },
-                ]"
-                :key="opt.value"
-                type="button"
-                class="rounded-lg py-1.5 text-xs font-semibold transition"
-                :class="
-                  formAlignment === opt.value
-                    ? 'bg-surface text-text shadow-card'
-                    : 'text-muted hover:text-text'
-                "
-                @click="formAlignment = opt.value as HeaderAlignment"
-              >
-                {{ opt.label }}
-              </button>
+            <div>
+              <label for="hdr-subtitle" class="label">Sous-titre (optionnel)</label>
+              <input
+                id="hdr-subtitle"
+                v-model="formSubtitle"
+                type="text"
+                maxlength="160"
+                placeholder="Ex. Direction Administrative & Financière"
+                class="input"
+              />
             </div>
           </div>
 
-          <div>
-            <label class="label">Couleur d'accent</label>
-            <div class="flex flex-wrap items-center gap-2 pt-1">
-              <button
-                v-for="c in ACCENT_PRESETS"
-                :key="c"
-                type="button"
-                class="h-7 w-7 rounded-full border-2 transition"
-                :style="{ backgroundColor: c }"
-                :class="
-                  formAccentColor.toLowerCase() === c.toLowerCase()
-                    ? 'border-text scale-110'
-                    : 'border-transparent'
-                "
-                @click="formAccentColor = c"
+          <!-- Right Column -->
+          <div class="space-y-4">
+            <div>
+              <label for="hdr-details" class="label">Détails / Coordonnées (optionnel)</label>
+              <textarea
+                id="hdr-details"
+                v-model="formDetails"
+                rows="3"
+                maxlength="500"
+                placeholder="Adresse, Matricule Fiscal, Téléphone, Email..."
+                class="w-full rounded-control border border-border-strong bg-surface px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
-              <label
-                class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-2 py-1 text-xs font-mono text-text hover:border-primary/50"
-                title="Couleur personnalisée"
-              >
-                <input
-                  v-model="formAccentColor"
-                  type="color"
-                  aria-label="Couleur personnalisée"
-                  class="h-5 w-6 cursor-pointer border-0 bg-transparent p-0"
-                />
-                <span class="uppercase">{{ formAccentColor }}</span>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label class="label">Alignement</label>
+                <div class="grid grid-cols-3 gap-1.5 rounded-xl bg-surface-2 p-1">
+                  <button
+                    v-for="opt in [
+                      { value: 'left', label: 'Gauche' },
+                      { value: 'center', label: 'Centré' },
+                      { value: 'right', label: 'Droite' },
+                    ]"
+                    :key="opt.value"
+                    type="button"
+                    class="rounded-lg py-1.5 text-xs font-semibold transition"
+                    :class="
+                      formAlignment === opt.value
+                        ? 'bg-surface text-text shadow-card'
+                        : 'text-muted hover:text-text'
+                    "
+                    @click="formAlignment = opt.value as HeaderAlignment"
+                  >
+                    {{ opt.label }}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label class="label">Couleur d'accent</label>
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    v-for="c in ACCENT_PRESETS"
+                    :key="c"
+                    type="button"
+                    class="h-7 w-7 rounded-full border-2 transition"
+                    :style="{ backgroundColor: c }"
+                    :class="
+                      formAccentColor.toLowerCase() === c.toLowerCase()
+                        ? 'border-text scale-110'
+                        : 'border-transparent'
+                    "
+                    @click="formAccentColor = c"
+                  />
+                  <label
+                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-2 py-1 text-xs font-mono text-text hover:border-primary/50"
+                    title="Couleur personnalisée"
+                  >
+                    <input
+                      v-model="formAccentColor"
+                      type="color"
+                      aria-label="Couleur personnalisée"
+                      class="h-5 w-6 cursor-pointer border-0 bg-transparent p-0"
+                    />
+                    <span class="uppercase">{{ formAccentColor }}</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-6 pt-1">
+              <label class="flex cursor-pointer items-center gap-2.5 text-sm text-text">
+                <button
+                  type="button"
+                  role="switch"
+                  :aria-checked="formShowLogo"
+                  class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors"
+                  :class="formShowLogo ? 'bg-primary' : 'bg-border-strong'"
+                  @click="formShowLogo = !formShowLogo"
+                >
+                  <span
+                    class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
+                    :class="formShowLogo ? 'translate-x-6' : 'translate-x-1'"
+                  />
+                </button>
+                <span>Afficher le logo</span>
+              </label>
+
+              <label class="flex cursor-pointer items-center gap-2.5 text-sm text-text">
+                <button
+                  type="button"
+                  role="switch"
+                  :aria-checked="formIsDefault"
+                  class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors"
+                  :class="formIsDefault ? 'bg-primary' : 'bg-border-strong'"
+                  @click="formIsDefault = !formIsDefault"
+                >
+                  <span
+                    class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
+                    :class="formIsDefault ? 'translate-x-6' : 'translate-x-1'"
+                  />
+                </button>
+                <span>Définir par défaut</span>
               </label>
             </div>
           </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-6 pt-1">
-          <label class="flex cursor-pointer items-center gap-2.5 text-sm text-text">
-            <button
-              type="button"
-              role="switch"
-              :aria-checked="formShowLogo"
-              class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors"
-              :class="formShowLogo ? 'bg-primary' : 'bg-border-strong'"
-              @click="formShowLogo = !formShowLogo"
-            >
-              <span
-                class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
-                :class="formShowLogo ? 'translate-x-6' : 'translate-x-1'"
-              />
-            </button>
-            <span>Afficher le logo</span>
-          </label>
-
-          <label class="flex cursor-pointer items-center gap-2.5 text-sm text-text">
-            <button
-              type="button"
-              role="switch"
-              :aria-checked="formIsDefault"
-              class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors"
-              :class="formIsDefault ? 'bg-primary' : 'bg-border-strong'"
-              @click="formIsDefault = !formIsDefault"
-            >
-              <span
-                class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
-                :class="formIsDefault ? 'translate-x-6' : 'translate-x-1'"
-              />
-            </button>
-            <span>Définir par défaut</span>
-          </label>
         </div>
 
         <div
