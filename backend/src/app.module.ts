@@ -11,6 +11,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { EntriesModule } from './entries/entries.module';
 import { ExtractsModule } from './extracts/extracts.module';
 import { GroupsModule } from './groups/groups.module';
+import { HeadersModule } from './headers/headers.module';
 import { HealthController } from './health.controller';
 import { ImportsModule } from './imports/imports.module';
 import { ReportsModule } from './reports/reports.module';
@@ -44,6 +45,7 @@ import { UsersModule } from './users/users.module';
     DashboardModule,
     SettingsModule,
     ImportsModule,
+    HeadersModule,
   ],
   controllers: [HealthController],
   providers: [

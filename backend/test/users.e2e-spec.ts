@@ -124,6 +124,10 @@ describe('Users Management (e2e)', () => {
     await userAgent.delete(`/api/groups/${fakeId}`).expect(403);
     await userAgent.patch('/api/settings').send({ companyName: 'X' }).expect(403);
     await userAgent.post('/api/settings/logo').expect(403);
+    await userAgent.get('/api/headers').expect(200);
+    await userAgent.post('/api/headers').send({ name: 'H1', title: 'T1' }).expect(403);
+    await userAgent.patch(`/api/headers/${fakeId}`).send({ title: 'T2' }).expect(403);
+    await userAgent.delete(`/api/headers/${fakeId}`).expect(403);
 
     // 6. Admin cannot delete own account (400)
     await adminAgent.delete(`/api/users/${adminId}`).expect(400);

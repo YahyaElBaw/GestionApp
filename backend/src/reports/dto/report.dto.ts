@@ -89,6 +89,12 @@ export class ReportQueryDto {
   @IsOptional()
   @Transform(({ value }) => toBoolean(value))
   @IsBoolean()
+  includeCompanyName?: boolean;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @Transform(({ value }) => toBoolean(value))
+  @IsBoolean()
   includeCompanyInfo?: boolean;
 
   @ApiPropertyOptional({ default: true })
@@ -132,4 +138,51 @@ export class ReportQueryDto {
   @IsString()
   @MaxLength(500)
   customNote?: string;
+
+  // Custom header mode (replaces default page header)
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @Transform(({ value }) => toBoolean(value))
+  @IsBoolean()
+  useCustomHeader?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsMongoId({ message: "Identifiant d'en-tête invalide" })
+  headerId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(140)
+  customHeaderTitle?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  customHeaderSubtitle?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  customHeaderDetails?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[0-9a-fA-F]{6}$/, { message: 'Couleur hexadécimale invalide' })
+  customHeaderColor?: string;
+
+  @ApiPropertyOptional({ enum: ['left', 'center', 'right'] })
+  @IsOptional()
+  @IsIn(['left', 'center', 'right'])
+  customHeaderAlign?: 'left' | 'center' | 'right';
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @Transform(({ value }) => toBoolean(value))
+  @IsBoolean()
+  customHeaderShowLogo?: boolean;
 }

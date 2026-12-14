@@ -5,6 +5,7 @@ import {
   FolderKanban,
   History,
   LayoutDashboard,
+  LayoutTemplate,
   LogOut,
   Menu,
   Moon,
@@ -43,6 +44,7 @@ const allNavItems: NavItem[] = [
   { label: 'Import JSON', to: '/import', icon: Upload },
   { label: "Historique d'import", to: '/import/history', adminOnly: true, icon: History },
   { label: 'Rapports PDF', to: '/reports', icon: FileText },
+  { label: 'En-tête', to: '/headers', icon: LayoutTemplate },
   { label: 'Utilisateurs', to: '/users', adminOnly: true, icon: Users },
   { label: 'Paramètres', to: '/settings', icon: Settings },
 ];

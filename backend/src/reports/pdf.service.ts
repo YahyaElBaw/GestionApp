@@ -21,8 +21,18 @@ import {
   ReportExtractRow,
 } from './reports.service';
 
+export interface CustomHeaderConfig {
+  title: string;
+  subtitle?: string;
+  details?: string;
+  showLogo?: boolean;
+  accentColor?: string;
+  alignment?: 'left' | 'center' | 'right';
+}
+
 export interface PdfRenderOptions {
   includeLogo?: boolean;
+  includeCompanyName?: boolean;
   includeCompanyInfo?: boolean;
   includeSummary?: boolean;
   includeDescriptions?: boolean;
@@ -31,10 +41,13 @@ export interface PdfRenderOptions {
   includeGeneratedAt?: boolean;
   customTitle?: string;
   customNote?: string;
+  useCustomHeader?: boolean;
+  customHeader?: CustomHeaderConfig;
 }
 
 interface ResolvedPdfOptions {
   includeLogo: boolean;
+  includeCompanyName: boolean;
   includeCompanyInfo: boolean;
   includeSummary: boolean;
   includeDescriptions: boolean;
@@ -43,6 +56,8 @@ interface ResolvedPdfOptions {
   includeGeneratedAt: boolean;
   customTitle?: string;
   customNote?: string;
+  useCustomHeader: boolean;
+  customHeader?: CustomHeaderConfig;
 }
 
 interface PdfKitDocStream {
@@ -121,6 +136,7 @@ function formatPercent(pct: number): string {
 function resolveOptions(options?: PdfRenderOptions): ResolvedPdfOptions {
   return {
     includeLogo: options?.includeLogo ?? true,
+    includeCompanyName: options?.includeCompanyName ?? true,
     includeCompanyInfo: options?.includeCompanyInfo ?? true,
     includeSummary: options?.includeSummary ?? true,
     includeDescriptions: options?.includeDescriptions ?? true,
@@ -129,6 +145,8 @@ function resolveOptions(options?: PdfRenderOptions): ResolvedPdfOptions {
     includeGeneratedAt: options?.includeGeneratedAt ?? true,
     customTitle: options?.customTitle?.trim() || undefined,
     customNote: options?.customNote?.trim() || undefined,
+    useCustomHeader: options?.useCustomHeader ?? false,
+    customHeader: options?.customHeader,
   };
 }
 
@@ -170,10 +188,122 @@ export class PdfService {
     logoDataUri: string | null,
     opts: ResolvedPdfOptions,
   ): Content {
+    if (opts.useCustomHeader) {
+      const ch = opts.customHeader ?? { title: '' };
+      const accent = ch.accentColor || '#4F46E5';
+      const align = ch.alignment || 'left';
+      const headerLines: Content[] = [];
+      if (ch.title) {
+        headerLines.push({
+          text: ch.title,
+          fontSize: 14,
+          bold: true,
+          color: '#111827',
+          alignment: align,
+        });
+      }
+      if (ch.subtitle) {
+        headerLines.push({
+          text: ch.subtitle,
+          fontSize: 10,
+          bold: true,
+          color: accent,
+          alignment: align,
+          margin: [0, 2, 0, 0],
+        });
+      }
+      if (ch.details) {
+        headerLines.push({
+          text: ch.details,
+          fontSize: 8.5,
+          color: '#4B5569',
+          alignment: align,
+          margin: [0, 3, 0, 0],
+        });
+      }
+      if (headerLines.length === 0) {
+        headerLines.push({
+          text: filterDescription,
+          fontSize: 9,
+          color: '#4B5569',
+          alignment: align,
+        });
+      } else {
+        headerLines.push({
+          text: filterDescription,
+          fontSize: 8.5,
+          color: '#707A8F',
+          alignment: align,
+          margin: [0, 5, 0, 0],
+        });
+      }
+
+      const bodyBlock: Content =
+        ch.showLogo && logoDataUri && align !== 'center'
+          ? {
+              columns:
+                align === 'right'
+                  ? [
+                      { stack: headerLines, width: '*' },
+                      { image: logoDataUri, width: 44, margin: [10, 0, 0, 0] },
+                    ]
+                  : [
+                      { image: logoDataUri, width: 44, margin: [0, 0, 10, 0] },
+                      { stack: headerLines, width: '*' },
+                    ],
+            }
+          : ch.showLogo && logoDataUri && align === 'center'
+            ? {
+                stack: [
+                  { image: logoDataUri, width: 42, alignment: 'center', margin: [0, 0, 0, 6] },
+                  ...headerLines,
+                ],
+              }
+            : { stack: headerLines };
+
+      const customStack: Content[] = [
+        {
+          canvas: [{ type: 'rect', x: 0, y: 0, w: 515, h: 4, color: accent }],
+          margin: [0, 0, 0, 10],
+        },
+        bodyBlock,
+        {
+          canvas: [
+            { type: 'line', x1: 0, y1: 8, x2: 515, y2: 8, lineWidth: 0.8, lineColor: '#E2E7F1' },
+          ],
+          margin: [0, 4, 0, 12],
+        },
+      ];
+
+      if (opts.customNote) {
+        customStack.push({
+          table: {
+            widths: ['*'],
+            body: [
+              [
+                {
+                  text: opts.customNote,
+                  fontSize: 8.5,
+                  color: '#4B5569',
+                  italics: true,
+                  fillColor: '#EEF0FF',
+                },
+              ],
+            ],
+          },
+          layout: SUMMARY_BOX_LAYOUT,
+          margin: [0, 0, 0, 12],
+        });
+      }
+
+      return { stack: customStack };
+    }
+
     const title = opts.customTitle || defaultTitle;
-    const companyLines: Content[] = [
-      { text: settings.companyName || 'Gestion', style: 'companyName' },
-    ];
+    const companyLines: Content[] = [];
+    if (opts.includeCompanyName) {
+      companyLines.push({ text: settings.companyName || 'Gestion', style: 'companyName' });
+    }
     if (opts.includeCompanyInfo) {
       if (settings.address) {
         companyLines.push({ text: settings.address, style: 'companyMeta' });
@@ -188,13 +318,17 @@ export class PdfService {
 
     const leftColumn: Content =
       opts.includeLogo && logoDataUri
-        ? {
-            columns: [
-              { image: logoDataUri, width: 42, margin: [0, 0, 10, 0] },
-              { stack: companyLines, width: '*' },
-            ],
-          }
-        : { stack: companyLines };
+        ? companyLines.length > 0
+          ? {
+              columns: [
+                { image: logoDataUri, width: 42, margin: [0, 0, 10, 0] },
+                { stack: companyLines, width: '*' },
+              ],
+            }
+          : { image: logoDataUri, width: 42 }
+        : companyLines.length > 0
+          ? { stack: companyLines }
+          : { text: '' };
 
     const rightStack: Content[] = [
       { text: title, style: 'reportTitle' },

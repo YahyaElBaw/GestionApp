@@ -8,6 +8,7 @@ import EntriesView from '../views/EntriesView.vue';
 import ExtractsView from '../views/ExtractsView.vue';
 import GroupDetailView from '../views/GroupDetailView.vue';
 import GroupsView from '../views/GroupsView.vue';
+import HeadersView from '../views/HeadersView.vue';
 import ImportHistoryView from '../views/ImportHistoryView.vue';
 import ImportView from '../views/ImportView.vue';
 import LoginView from '../views/LoginView.vue';
@@ -81,6 +82,11 @@ export const router = createRouter({
           path: 'reports',
           name: 'reports',
           component: ReportsView,
+        },
+        {
+          path: 'headers',
+          name: 'headers',
+          component: HeadersView,
         },
         {
           path: 'users',

@@ -5,6 +5,7 @@ import { CategoriesModule } from '../categories/categories.module';
 import { Entry, EntrySchema } from '../entries/schemas/entry.schema';
 import { Extract, ExtractSchema } from '../extracts/schemas/extract.schema';
 import { GroupsModule } from '../groups/groups.module';
+import { HeadersModule } from '../headers/headers.module';
 import { SettingsModule } from '../settings/settings.module';
 import { PdfService } from './pdf.service';
 import { ReportsController } from './reports.controller';
@@ -19,6 +20,7 @@ import { ReportsService } from './reports.service';
     BalanceModule,
     CategoriesModule,
     GroupsModule,
+    HeadersModule,
     SettingsModule,
   ],
   controllers: [ReportsController],

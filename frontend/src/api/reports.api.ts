@@ -98,6 +98,7 @@ export type ReportPreviewData = PeriodReport | CategoryReport | GroupReport;
 
 export interface PdfCustomizationOptions {
   includeLogo?: boolean;
+  includeCompanyName?: boolean;
   includeCompanyInfo?: boolean;
   includeSummary?: boolean;
   includeDescriptions?: boolean;
@@ -106,6 +107,14 @@ export interface PdfCustomizationOptions {
   includeGeneratedAt?: boolean;
   customTitle?: string;
   customNote?: string;
+  useCustomHeader?: boolean;
+  headerId?: string;
+  customHeaderTitle?: string;
+  customHeaderSubtitle?: string;
+  customHeaderDetails?: string;
+  customHeaderColor?: string;
+  customHeaderAlign?: 'left' | 'center' | 'right';
+  customHeaderShowLogo?: boolean;
 }
 
 export interface ReportQueryParams extends PdfCustomizationOptions {
@@ -135,6 +144,9 @@ function buildCleanReportParams(params: ReportQueryParams): Record<string, strin
   if (params.importBatchId) out.importBatchId = params.importBatchId;
 
   if (params.includeLogo !== undefined) out.includeLogo = String(params.includeLogo);
+  if (params.includeCompanyName !== undefined) {
+    out.includeCompanyName = String(params.includeCompanyName);
+  }
   if (params.includeCompanyInfo !== undefined) {
     out.includeCompanyInfo = String(params.includeCompanyInfo);
   }
@@ -149,6 +161,23 @@ function buildCleanReportParams(params: ReportQueryParams): Record<string, strin
   }
   if (params.customTitle?.trim()) out.customTitle = params.customTitle.trim();
   if (params.customNote?.trim()) out.customNote = params.customNote.trim();
+
+  if (params.useCustomHeader !== undefined) {
+    out.useCustomHeader = String(params.useCustomHeader);
+  }
+  if (params.headerId) out.headerId = params.headerId;
+  if (params.customHeaderTitle?.trim()) out.customHeaderTitle = params.customHeaderTitle.trim();
+  if (params.customHeaderSubtitle?.trim()) {
+    out.customHeaderSubtitle = params.customHeaderSubtitle.trim();
+  }
+  if (params.customHeaderDetails?.trim()) {
+    out.customHeaderDetails = params.customHeaderDetails.trim();
+  }
+  if (params.customHeaderColor) out.customHeaderColor = params.customHeaderColor;
+  if (params.customHeaderAlign) out.customHeaderAlign = params.customHeaderAlign;
+  if (params.customHeaderShowLogo !== undefined) {
+    out.customHeaderShowLogo = String(params.customHeaderShowLogo);
+  }
   return out;
 }
 
