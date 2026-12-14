@@ -266,7 +266,7 @@ onMounted(() => {
     <Modal
       :open="modalOpen"
       :title="editingItem ? 'Modifier l’en-tête' : 'Nouvel en-tête PDF'"
-      max-width-class="max-w-xl"
+      max-width-class="max-w-2xl"
       @close="modalOpen = false"
     >
       <form class="space-y-4" @submit.prevent="handleSubmit">
@@ -411,9 +411,25 @@ onMounted(() => {
                 type="button"
                 class="h-7 w-7 rounded-full border-2 transition"
                 :style="{ backgroundColor: c }"
-                :class="formAccentColor === c ? 'border-text scale-110' : 'border-transparent'"
+                :class="
+                  formAccentColor.toLowerCase() === c.toLowerCase()
+                    ? 'border-text scale-110'
+                    : 'border-transparent'
+                "
                 @click="formAccentColor = c"
               />
+              <label
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-2 py-1 text-xs font-mono text-text hover:border-primary/50"
+                title="Couleur personnalisée"
+              >
+                <input
+                  v-model="formAccentColor"
+                  type="color"
+                  aria-label="Couleur personnalisée"
+                  class="h-5 w-6 cursor-pointer border-0 bg-transparent p-0"
+                />
+                <span class="uppercase">{{ formAccentColor }}</span>
+              </label>
             </div>
           </div>
         </div>

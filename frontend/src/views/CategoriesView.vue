@@ -274,11 +274,18 @@ async function handleDelete(): Promise<void> {
               :style="{ backgroundColor: preset }"
               @click="formColor = preset"
             />
-            <input
-              v-model="formColor"
-              type="color"
-              class="h-8 w-10 cursor-pointer rounded border border-border-strong bg-surface p-0.5"
-            />
+            <label
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-2 py-1 text-xs font-mono text-text hover:border-primary/50"
+              title="Couleur personnalisée"
+            >
+              <input
+                v-model="formColor"
+                type="color"
+                aria-label="Couleur personnalisée"
+                class="h-5 w-6 cursor-pointer border-0 bg-transparent p-0"
+              />
+              <span class="uppercase">{{ formColor }}</span>
+            </label>
           </div>
         </div>
 

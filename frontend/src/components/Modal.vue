@@ -9,7 +9,7 @@ const props = withDefaults(
     maxWidthClass?: string;
   }>(),
   {
-    maxWidthClass: 'max-w-lg',
+    maxWidthClass: 'max-w-xl',
   },
 );
 
@@ -37,7 +37,7 @@ onUnmounted(() => {
     <Transition name="fade">
       <div
         v-if="open"
-        class="fixed inset-0 z-40 flex items-center justify-center p-4"
+        class="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto p-3 sm:p-5"
         role="dialog"
         aria-modal="true"
       >
@@ -45,10 +45,12 @@ onUnmounted(() => {
 
         <Transition name="scale-in" appear>
           <div
-            class="relative z-10 w-full rounded-card border border-border bg-surface p-6 text-text shadow-popover"
+            class="relative z-10 flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-card border border-border bg-surface text-text shadow-popover sm:max-h-[calc(100dvh-2.5rem)]"
             :class="maxWidthClass"
           >
-            <div class="flex items-center justify-between border-b border-border pb-4">
+            <div
+              class="flex shrink-0 items-center justify-between border-b border-border px-5 pb-3 pt-4 sm:px-6 sm:pb-4 sm:pt-5"
+            >
               <h3 class="text-base font-semibold tracking-tight text-text">{{ title }}</h3>
               <button
                 type="button"
@@ -60,7 +62,7 @@ onUnmounted(() => {
               </button>
             </div>
 
-            <div class="mt-4">
+            <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4 sm:px-6 sm:pb-6">
               <slot />
             </div>
           </div>

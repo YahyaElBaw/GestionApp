@@ -210,12 +210,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <Modal :open="open" :title="title" max-width-class="max-w-5xl" @close="emit('close')">
-    <div class="grid gap-5 lg:grid-cols-[320px_1fr]">
+  <Modal :open="open" :title="title" max-width-class="max-w-6xl" @close="emit('close')">
+    <div class="grid gap-5 lg:grid-cols-[340px_1fr]">
       <!-- Left: Switch Toggles & Custom Header -->
-      <div
-        class="max-h-[580px] space-y-4 overflow-y-auto rounded-xl border border-border bg-surface-2/60 p-4"
-      >
+      <div class="space-y-4 rounded-xl border border-border bg-surface-2/60 p-4">
         <!-- Mode switch: En-tête personnalisé -->
         <div class="rounded-xl border border-primary/25 bg-primary-soft/50 p-3">
           <div class="flex items-center justify-between gap-2">
@@ -501,7 +499,7 @@ onUnmounted(() => {
       <!-- Right: Clean PDF-Only Preview -->
       <div class="flex flex-col">
         <div
-          class="relative flex min-h-[500px] flex-1 items-center justify-center overflow-hidden rounded-xl border border-border bg-white shadow-inner"
+          class="relative flex h-[62dvh] min-h-[340px] max-h-[680px] flex-1 items-center justify-center overflow-hidden rounded-xl border border-border bg-white shadow-inner"
         >
           <div
             v-if="loading && !previewUrl"
@@ -522,7 +520,7 @@ onUnmounted(() => {
             v-else-if="previewUrl"
             :src="iframeSrc"
             title="Aperçu du document PDF"
-            class="h-[540px] w-full border-0 bg-white"
+            class="h-full w-full border-0 bg-white"
           />
 
           <div v-else class="flex flex-col items-center gap-2 text-sm text-muted">
