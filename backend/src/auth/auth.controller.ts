@@ -16,10 +16,19 @@ import { LoginDto } from './dto/login.dto';
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 function buildCookieOptions(): CookieOptions {
+  const isProd = process.env.NODE_ENV === 'production';
+  const sameSiteEnv = process.env.COOKIE_SAMESITE?.toLowerCase();
+  const sameSite: 'lax' | 'strict' | 'none' =
+    sameSiteEnv === 'none' || (process.env.VERCEL === '1' && isProd)
+      ? 'none'
+      : sameSiteEnv === 'strict'
+        ? 'strict'
+        : 'lax';
+
   return {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    sameSite,
+    secure: isProd || sameSite === 'none',
     path: '/',
   };
 }
