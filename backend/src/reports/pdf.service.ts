@@ -677,6 +677,12 @@ export class PdfService {
       bodyContent = this.buildGroupContent(report, settings, logoDataUri, currency, opts);
     }
 
+    const footerLeftText = opts.useCustomHeader
+      ? opts.customHeader?.title || ''
+      : opts.includeCompanyName
+        ? settings.companyName || 'Gestion'
+        : '';
+
     return {
       pageSize: 'A4',
       pageOrientation: 'portrait',
@@ -690,7 +696,7 @@ export class PdfService {
         ? (currentPage: number, pageCount: number): Content => ({
             columns: [
               {
-                text: settings.companyName || 'Gestion',
+                text: footerLeftText,
                 alignment: 'left',
                 style: 'footerText',
               },
