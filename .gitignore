@@ -7,8 +7,15 @@ build/
 
 # Environment files
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+
+# Keys & Backups
+*.pem
+*.key
+*.crt
+*.p12
+backups/
 
 # Logs
 logs/

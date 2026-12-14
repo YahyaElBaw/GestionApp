@@ -5,6 +5,7 @@ import { Request } from 'express';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { AUTH_COOKIE_NAME, parseCookies } from '../common/cookie.util';
 import { AuthenticatedUser, UserRole } from '../common/decorators/current-user.decorator';
+import { resolveJwtSecret } from '../common/secret.util';
 import { UsersService } from '../users/users.service';
 
 export interface JwtPayload {
@@ -30,10 +31,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         ExtractJwt.fromAuthHeaderAsBearerToken(),
       ]),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>(
-        'JWT_SECRET',
-        'dev-gestion-secret-key-change-in-prod-2026',
-      ),
+      secretOrKey: resolveJwtSecret(configService),
     });
   }
 

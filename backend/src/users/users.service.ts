@@ -14,6 +14,7 @@ import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { Model, Types } from 'mongoose';
 import { UserRole } from '../common/decorators/current-user.decorator';
+import { resolveJwtSecret } from '../common/secret.util';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { User, UserDocument } from './schemas/user.schema';
@@ -41,8 +42,7 @@ export class UsersService implements OnModuleInit {
   ) {}
 
   private getVaultKey(): Buffer {
-    const secret =
-      this.configService?.get<string>('JWT_SECRET') || 'gestion-dev-secret-change-in-production';
+    const secret = resolveJwtSecret(this.configService);
     return crypto.createHash('sha256').update(secret).digest();
   }
 

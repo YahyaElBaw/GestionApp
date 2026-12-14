@@ -25,15 +25,21 @@ export function configureApp(app: INestApplication): void {
     }),
   );
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Gestion API')
-    .setDescription(
-      'API de gestion des entrées/sorties de trésorerie, rapports PDF et import JSON.',
-    )
-    .setVersion('0.1.0')
-    .addCookieAuth('access_token')
-    .build();
+  const swaggerEnabled =
+    process.env.NODE_ENV !== 'production' ||
+    configService.get<string>('SWAGGER_ENABLED') === 'true';
 
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
+  if (swaggerEnabled) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Gestion API')
+      .setDescription(
+        'API de gestion des entrées/sorties de trésorerie, rapports PDF et import JSON.',
+      )
+      .setVersion('0.1.0')
+      .addCookieAuth('access_token')
+      .build();
+
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 }
