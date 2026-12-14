@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -10,6 +11,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import * as bcrypt from 'bcrypt';
+import * as crypto from 'crypto';
 import { Model, Types } from 'mongoose';
 import { UserRole } from '../common/decorators/current-user.decorator';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -38,6 +40,38 @@ export class UsersService implements OnModuleInit {
     @Optional() private readonly configService?: ConfigService,
   ) {}
 
+  private getVaultKey(): Buffer {
+    const secret =
+      this.configService?.get<string>('JWT_SECRET') || 'gestion-dev-secret-change-in-production';
+    return crypto.createHash('sha256').update(secret).digest();
+  }
+
+  private encryptPassword(plain: string): string {
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', this.getVaultKey(), iv);
+    const encrypted = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return `${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
+  }
+
+  private decryptPassword(payload: string): string {
+    const [ivHex, tagHex, dataHex] = payload.split(':');
+    if (!ivHex || !tagHex || !dataHex) {
+      throw new BadRequestException('Format de mot de passe chiffré invalide');
+    }
+    const decipher = crypto.createDecipheriv(
+      'aes-256-gcm',
+      this.getVaultKey(),
+      Buffer.from(ivHex, 'hex'),
+    );
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    const decrypted = Buffer.concat([
+      decipher.update(Buffer.from(dataHex, 'hex')),
+      decipher.final(),
+    ]);
+    return decrypted.toString('utf8');
+  }
+
   async onModuleInit(): Promise<void> {
     await this.ensureDefaultAdmin();
     await this.ensureConfiguredAdmin();
@@ -59,6 +93,7 @@ export class UsersService implements OnModuleInit {
       name: DEFAULT_ADMIN_NAME,
       email: DEFAULT_ADMIN_EMAIL,
       passwordHash,
+      passwordEncrypted: this.encryptPassword(DEFAULT_ADMIN_PASSWORD),
       role: 'admin',
     });
 
@@ -93,6 +128,7 @@ export class UsersService implements OnModuleInit {
       name,
       email,
       passwordHash,
+      passwordEncrypted: this.encryptPassword(rawPassword),
       role: 'admin',
     });
 
@@ -120,6 +156,7 @@ export class UsersService implements OnModuleInit {
       name: dto.name.trim(),
       email: normalizedEmail,
       passwordHash,
+      passwordEncrypted: this.encryptPassword(dto.password),
       role: dto.role ?? 'user',
     });
 
@@ -164,10 +201,40 @@ export class UsersService implements OnModuleInit {
 
     if (dto.password) {
       user.passwordHash = await bcrypt.hash(dto.password, 10);
+      user.passwordEncrypted = this.encryptPassword(dto.password);
     }
 
     await user.save();
     return this.toSafeUser(user);
+  }
+
+  async revealPassword(
+    targetUserId: string,
+    adminPassword: string,
+    actorUserId: string,
+  ): Promise<{ password: string }> {
+    const actor = await this.findById(actorUserId);
+    if (!actor || actor.role !== 'admin') {
+      throw new ForbiddenException('Accès refusé');
+    }
+
+    const validAdmin = await bcrypt.compare(adminPassword, actor.passwordHash);
+    if (!validAdmin) {
+      throw new ForbiddenException('Mot de passe administrateur incorrect');
+    }
+
+    const target = await this.findById(targetUserId);
+    if (!target) {
+      throw new NotFoundException('Utilisateur introuvable');
+    }
+
+    if (!target.passwordEncrypted) {
+      throw new BadRequestException(
+        'Mot de passe non disponible pour cet utilisateur. Réinitialisez-le via Modifier.',
+      );
+    }
+
+    return { password: this.decryptPassword(target.passwordEncrypted) };
   }
 
   async remove(id: string, actorUserId: string): Promise<{ deleted: true }> {

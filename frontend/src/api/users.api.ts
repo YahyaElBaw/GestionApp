@@ -42,3 +42,10 @@ export async function updateUserApi(id: string, payload: UpdateUserPayload): Pro
 export async function deleteUserApi(id: string): Promise<void> {
   await http.delete(`/users/${id}`);
 }
+
+export async function revealUserPasswordApi(id: string, adminPassword: string): Promise<string> {
+  const { data } = await http.post<{ password: string }>(`/users/${id}/reveal-password`, {
+    adminPassword,
+  });
+  return data.password;
+}

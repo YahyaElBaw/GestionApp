@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiCreatedResponse,
@@ -10,6 +20,7 @@ import { AUTH_COOKIE_NAME } from '../common/cookie.util';
 import { AuthenticatedUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CreateUserDto } from './dto/create-user.dto';
+import { RevealPasswordDto } from './dto/reveal-password.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
 
@@ -45,6 +56,20 @@ export class UsersController {
   ) {
     const user = await this.usersService.update(id, dto, currentUser.userId);
     return { user };
+  }
+
+  @Post(':id/reveal-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Reveal user password after verifying admin password (admin only)',
+  })
+  @ApiOkResponse({ description: 'Decrypted user password' })
+  revealPassword(
+    @Param('id') id: string,
+    @Body() dto: RevealPasswordDto,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ) {
+    return this.usersService.revealPassword(id, dto.adminPassword, currentUser.userId);
   }
 
   @Delete(':id')

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Copy, Eye, KeyRound } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import type { UserRole } from '../api/auth.api';
 import { extractApiErrorMessage } from '../api/http';
@@ -6,6 +7,7 @@ import {
   createUserApi,
   deleteUserApi,
   fetchUsersApi,
+  revealUserPasswordApi,
   updateUserApi,
   type UserItem,
 } from '../api/users.api';
@@ -35,6 +37,57 @@ const saving = ref(false);
 // Delete confirmation state
 const deletingUser = ref<UserItem | null>(null);
 const deleting = ref(false);
+
+// Reveal password state
+const revealTargetUser = ref<UserItem | null>(null);
+const revealAdminPassword = ref('');
+const revealedPassword = ref<string | null>(null);
+const revealError = ref<string | null>(null);
+const revealing = ref(false);
+
+function openRevealModal(user: UserItem): void {
+  revealTargetUser.value = user;
+  revealAdminPassword.value = '';
+  revealedPassword.value = null;
+  revealError.value = null;
+}
+
+function closeRevealModal(): void {
+  revealTargetUser.value = null;
+  revealAdminPassword.value = '';
+  revealedPassword.value = null;
+  revealError.value = null;
+}
+
+async function handleRevealPassword(): Promise<void> {
+  if (!revealTargetUser.value) return;
+  if (!revealAdminPassword.value) {
+    revealError.value = 'Veuillez saisir votre mot de passe administrateur.';
+    return;
+  }
+  revealing.value = true;
+  revealError.value = null;
+  try {
+    revealedPassword.value = await revealUserPasswordApi(
+      revealTargetUser.value.id,
+      revealAdminPassword.value,
+    );
+  } catch (err: unknown) {
+    revealError.value = extractApiErrorMessage(err, 'Mot de passe administrateur incorrect.');
+  } finally {
+    revealing.value = false;
+  }
+}
+
+async function copyRevealedPassword(): Promise<void> {
+  if (!revealedPassword.value) return;
+  try {
+    await navigator.clipboard.writeText(revealedPassword.value);
+    toastStore.success('Mot de passe copié.');
+  } catch {
+    toastStore.error('Impossible de copier automatiquement.');
+  }
+}
 
 const isEditingSelf = computed(
   () => editingUser.value !== null && editingUser.value.id === authStore.user?.id,
@@ -254,6 +307,15 @@ onMounted(() => {
                 <div class="inline-flex items-center gap-2">
                   <button
                     type="button"
+                    class="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text transition hover:bg-surface-2"
+                    title="Voir le mot de passe"
+                    @click="openRevealModal(item)"
+                  >
+                    <Eye :size="14" :stroke-width="1.75" />
+                    <span>Mot de passe</span>
+                  </button>
+                  <button
+                    type="button"
                     class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text transition hover:bg-surface-2"
                     @click="openEditModal(item)"
                   >
@@ -376,6 +438,72 @@ onMounted(() => {
           </button>
         </div>
       </form>
+    </Modal>
+
+    <!-- Reveal Password Modal -->
+    <Modal
+      :open="revealTargetUser !== null"
+      :title="revealTargetUser ? `Mot de passe — ${revealTargetUser.name}` : 'Voir le mot de passe'"
+      max-width-class="max-w-md"
+      @close="closeRevealModal"
+    >
+      <form v-if="!revealedPassword" class="space-y-4" @submit.prevent="handleRevealPassword">
+        <div class="flex items-start gap-3 rounded-xl bg-primary-soft/60 p-3 text-xs text-text">
+          <KeyRound :size="18" class="mt-0.5 shrink-0 text-primary" />
+          <p>
+            Par sécurité, veuillez confirmer votre <strong>mot de passe administrateur</strong> pour
+            afficher le mot de passe de <strong>{{ revealTargetUser?.email }}</strong>.
+          </p>
+        </div>
+
+        <div>
+          <label for="reveal-admin-pwd" class="label">Mot de passe administrateur</label>
+          <input
+            id="reveal-admin-pwd"
+            v-model="revealAdminPassword"
+            type="password"
+            required
+            autocomplete="current-password"
+            placeholder="Votre mot de passe admin"
+            class="input"
+          />
+        </div>
+
+        <div
+          v-if="revealError"
+          class="rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense"
+        >
+          {{ revealError }}
+        </div>
+
+        <div class="flex justify-end gap-3 pt-1">
+          <button type="button" class="btn btn-secondary" @click="closeRevealModal">Annuler</button>
+          <button type="submit" class="btn btn-primary" :disabled="revealing">
+            {{ revealing ? 'Vérification...' : 'Afficher' }}
+          </button>
+        </div>
+      </form>
+
+      <div v-else class="space-y-4">
+        <div>
+          <p class="label">Mot de passe de {{ revealTargetUser?.name }}</p>
+          <div
+            class="flex items-center justify-between gap-2 rounded-control border border-border-strong bg-surface-2 px-3.5 py-2.5"
+          >
+            <code class="font-mono text-sm font-semibold text-text select-all">
+              {{ revealedPassword }}
+            </code>
+            <button type="button" class="btn btn-secondary btn-sm" @click="copyRevealedPassword">
+              <Copy :size="14" :stroke-width="1.75" />
+              <span>Copier</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex justify-end">
+          <button type="button" class="btn btn-primary" @click="closeRevealModal">Fermer</button>
+        </div>
+      </div>
     </Modal>
 
     <!-- Delete User Confirm Dialog -->

@@ -128,6 +128,21 @@ describe('Users Management (e2e)', () => {
     await userAgent.post('/api/headers').send({ name: 'H1', title: 'T1' }).expect(403);
     await userAgent.patch(`/api/headers/${fakeId}`).send({ title: 'T2' }).expect(403);
     await userAgent.delete(`/api/headers/${fakeId}`).expect(403);
+    await userAgent
+      .post(`/api/users/${standardUserId}/reveal-password`)
+      .send({ adminPassword: 'userpass123' })
+      .expect(403);
+
+    // 5b. Admin can reveal standard user's password only with valid admin password
+    await adminAgent
+      .post(`/api/users/${standardUserId}/reveal-password`)
+      .send({ adminPassword: 'wrong-password' })
+      .expect(403);
+    const revealRes = await adminAgent
+      .post(`/api/users/${standardUserId}/reveal-password`)
+      .send({ adminPassword: 'adminpassword' })
+      .expect(200);
+    expect(revealRes.body.password).toBe('userpass123');
 
     // 6. Admin cannot delete own account (400)
     await adminAgent.delete(`/api/users/${adminId}`).expect(400);

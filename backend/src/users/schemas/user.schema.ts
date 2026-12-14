@@ -15,6 +15,9 @@ export class User {
   @Prop({ required: true })
   passwordHash!: string;
 
+  @Prop({ type: String, default: null })
+  passwordEncrypted?: string | null;
+
   @Prop({ type: String, enum: ['admin', 'user'], default: 'admin' })
   role!: UserRole;
 
