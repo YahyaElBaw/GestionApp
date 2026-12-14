@@ -50,7 +50,9 @@ const customNote = ref('');
 const hasEntriesAndExtractsSection = computed(
   () => props.reportParams?.type === 'period' || props.reportParams?.type === 'group',
 );
-const hasBreakdownSection = computed(() => props.reportParams?.type !== 'entries');
+const hasBreakdownSection = computed(
+  () => props.reportParams?.type !== 'entries' && props.reportParams?.type !== 'group',
+);
 
 // Custom header ("Détails personnalisés") mode
 const useCustomHeader = ref(false);

@@ -1016,18 +1016,6 @@ export class PdfService {
       );
     }
 
-    if (opts.includeBreakdown) {
-      content.push(
-        { text: 'Sous-totaux par catégorie', style: 'sectionTitle' },
-        this.buildCategoryBreakdownTable(
-          report.subtotalsByCategory,
-          currency,
-          '% du groupe',
-          'Aucun sous-total par catégorie.',
-        ),
-      );
-    }
-
     return content;
   }
 
