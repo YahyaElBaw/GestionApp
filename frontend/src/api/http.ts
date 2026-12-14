@@ -1,7 +1,6 @@
 import axios from 'axios';
 
-export const DEFAULT_API_BASE_URL =
-  'https://gestion-mcaljm6jf-yahya-s-projects-192b.vercel.app/api';
+export const DEFAULT_API_BASE_URL = 'https://gestion-app-ten-rust.vercel.app/api';
 
 export const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? DEFAULT_API_BASE_URL,
