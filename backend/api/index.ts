@@ -30,5 +30,9 @@ export default async function handler(req: Request, res: Response): Promise<void
     res.status(200).json({ status: 'ok', service: 'gestion-api', health: '/api/health' });
     return;
   }
+  // Vercel @vercel/node pre-parses req.body; mark _body so express.json() skips re-reading the stream
+  if (req.body !== undefined) {
+    (req as Request & { _body?: boolean })._body = true;
+  }
   server(req, res);
 }

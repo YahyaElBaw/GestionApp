@@ -1,14 +1,27 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { json, urlencoded } from 'express';
+import { json, NextFunction, Request, Response, urlencoded } from 'express';
 
 export function configureApp(app: INestApplication): void {
   const configService = app.get(ConfigService);
   const corsOrigin = configService.get<string>('CORS_ORIGIN', 'http://localhost:5173');
 
-  app.use(json({ limit: '6mb' }));
-  app.use(urlencoded({ extended: true, limit: '6mb' }));
+  const jsonParser = json({ limit: '6mb' });
+  const urlencodedParser = urlencoded({ extended: true, limit: '6mb' });
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.body !== undefined) {
+      return next();
+    }
+    return jsonParser(req, res, next);
+  });
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.body !== undefined) {
+      return next();
+    }
+    return urlencodedParser(req, res, next);
+  });
 
   app.setGlobalPrefix('api');
 
