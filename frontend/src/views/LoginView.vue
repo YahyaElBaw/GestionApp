@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Eye, EyeOff } from 'lucide-vue-next';
 import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { extractApiErrorMessage } from '../api/http';
@@ -12,6 +13,7 @@ const toastStore = useToastStore();
 
 const email = ref('');
 const password = ref('');
+const showPassword = ref(false);
 const errorMessage = ref<string | null>(null);
 
 async function handleSubmit(): Promise<void> {
@@ -66,15 +68,26 @@ async function handleSubmit(): Promise<void> {
 
       <div>
         <label for="password" class="block text-sm font-medium text-text"> Mot de passe </label>
-        <input
-          id="password"
-          v-model="password"
-          type="password"
-          autocomplete="current-password"
-          required
-          placeholder="••••••••"
-          class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2.5 text-sm text-text shadow-card focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-        />
+        <div class="relative mt-1">
+          <input
+            id="password"
+            v-model="password"
+            :type="showPassword ? 'text' : 'password'"
+            autocomplete="current-password"
+            required
+            placeholder="••••••••"
+            class="input pr-10"
+          />
+          <button
+            type="button"
+            class="absolute inset-y-0 right-0 flex items-center pr-3 text-muted hover:text-text"
+            :aria-label="showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+            @click="showPassword = !showPassword"
+          >
+            <EyeOff v-if="showPassword" :size="18" :stroke-width="1.75" />
+            <Eye v-else :size="18" :stroke-width="1.75" />
+          </button>
+        </div>
       </div>
 
       <button

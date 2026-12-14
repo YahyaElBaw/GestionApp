@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Copy, Eye, KeyRound } from 'lucide-vue-next';
+import { Copy, Eye, EyeOff, KeyRound } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import type { UserRole } from '../api/auth.api';
 import { extractApiErrorMessage } from '../api/http';
@@ -31,6 +31,7 @@ const formName = ref('');
 const formEmail = ref('');
 const formRole = ref<UserRole>('user');
 const formPassword = ref('');
+const showFormPassword = ref(false);
 const formError = ref<string | null>(null);
 const saving = ref(false);
 
@@ -41,6 +42,7 @@ const deleting = ref(false);
 // Reveal password state
 const revealTargetUser = ref<UserItem | null>(null);
 const revealAdminPassword = ref('');
+const showRevealAdminPassword = ref(false);
 const revealedPassword = ref<string | null>(null);
 const revealError = ref<string | null>(null);
 const revealing = ref(false);
@@ -48,6 +50,7 @@ const revealing = ref(false);
 function openRevealModal(user: UserItem): void {
   revealTargetUser.value = user;
   revealAdminPassword.value = '';
+  showRevealAdminPassword.value = false;
   revealedPassword.value = null;
   revealError.value = null;
 }
@@ -55,6 +58,7 @@ function openRevealModal(user: UserItem): void {
 function closeRevealModal(): void {
   revealTargetUser.value = null;
   revealAdminPassword.value = '';
+  showRevealAdminPassword.value = false;
   revealedPassword.value = null;
   revealError.value = null;
 }
@@ -406,17 +410,30 @@ onMounted(() => {
               editingUser ? 'Nouveau mot de passe (optionnel)' : 'Mot de passe (min. 6 caractères)'
             }}
           </label>
-          <input
-            id="user-password"
-            v-model="formPassword"
-            type="password"
-            :required="!editingUser"
-            minlength="6"
-            :placeholder="
-              editingUser ? 'Laisser vide pour conserver le mot de passe actuel' : '••••••••'
-            "
-            class="mt-1 block w-full rounded-lg border border-border-strong px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          />
+          <div class="relative mt-1">
+            <input
+              id="user-password"
+              v-model="formPassword"
+              :type="showFormPassword ? 'text' : 'password'"
+              :required="!editingUser"
+              minlength="6"
+              :placeholder="
+                editingUser ? 'Laisser vide pour conserver le mot de passe actuel' : '••••••••'
+              "
+              class="input pr-10"
+            />
+            <button
+              type="button"
+              class="absolute inset-y-0 right-0 flex items-center pr-3 text-muted hover:text-text"
+              :aria-label="
+                showFormPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
+              "
+              @click="showFormPassword = !showFormPassword"
+            >
+              <EyeOff v-if="showFormPassword" :size="18" :stroke-width="1.75" />
+              <Eye v-else :size="18" :stroke-width="1.75" />
+            </button>
+          </div>
         </div>
 
         <div class="flex items-center justify-end gap-3 pt-2">
@@ -458,15 +475,28 @@ onMounted(() => {
 
         <div>
           <label for="reveal-admin-pwd" class="label">Mot de passe administrateur</label>
-          <input
-            id="reveal-admin-pwd"
-            v-model="revealAdminPassword"
-            type="password"
-            required
-            autocomplete="current-password"
-            placeholder="Votre mot de passe admin"
-            class="input"
-          />
+          <div class="relative">
+            <input
+              id="reveal-admin-pwd"
+              v-model="revealAdminPassword"
+              :type="showRevealAdminPassword ? 'text' : 'password'"
+              required
+              autocomplete="current-password"
+              placeholder="Votre mot de passe admin"
+              class="input pr-10"
+            />
+            <button
+              type="button"
+              class="absolute inset-y-0 right-0 flex items-center pr-3 text-muted hover:text-text"
+              :aria-label="
+                showRevealAdminPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
+              "
+              @click="showRevealAdminPassword = !showRevealAdminPassword"
+            >
+              <EyeOff v-if="showRevealAdminPassword" :size="18" :stroke-width="1.75" />
+              <Eye v-else :size="18" :stroke-width="1.75" />
+            </button>
+          </div>
         </div>
 
         <div
