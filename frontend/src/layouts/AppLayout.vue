@@ -124,14 +124,14 @@ onMounted(() => {
 
     <!-- Left Sidebar -->
     <aside
-      class="fixed inset-y-0 left-0 z-40 flex flex-col border-r border-border bg-surface transition-all duration-base ease-smooth lg:static lg:translate-x-0"
+      class="fixed inset-y-0 left-0 z-40 flex flex-col border-r border-border bg-surface transition-all duration-base ease-smooth lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0"
       :class="[
         collapsed ? 'lg:w-[72px]' : 'lg:w-[248px]',
         sidebarOpen ? 'w-[248px] translate-x-0 shadow-popover' : 'w-[248px] -translate-x-full',
       ]"
     >
       <div
-        class="flex h-16 items-center justify-between border-b border-border px-4"
+        class="flex h-16 shrink-0 items-center justify-between border-b border-border px-4"
         :class="collapsed ? 'lg:justify-center lg:px-2' : ''"
       >
         <div class="flex min-w-0 items-center gap-3">
@@ -191,7 +191,7 @@ onMounted(() => {
         </RouterLink>
       </nav>
 
-      <div class="border-t border-border bg-surface-2/50 p-3">
+      <div class="shrink-0 border-t border-border bg-surface-2/50 p-3">
         <div class="mb-2.5 flex items-center gap-2.5" :class="collapsed ? 'lg:justify-center' : ''">
           <div
             class="flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-primary-soft text-xs font-semibold text-primary"
