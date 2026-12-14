@@ -105,13 +105,12 @@ export class SettingsService {
       throw new BadRequestException('Format de logo invalide (PNG ou JPG uniquement)');
     }
 
-    fs.mkdirSync(this.uploadsDir, { recursive: true });
-    const fileName = `company-logo.${detectedType}`;
-    const fullPath = path.join(this.uploadsDir, fileName);
-    fs.writeFileSync(fullPath, file.buffer);
+    const mimeType = detectedType === 'png' ? 'image/png' : 'image/jpeg';
+    const dataUri = `data:${mimeType};base64,${file.buffer.toString('base64')}`;
 
     const doc = await this.getOrCreateDoc();
-    doc.logoPath = fullPath;
+    doc.logoDataUri = dataUri;
+    doc.logoPath = null;
     await doc.save();
 
     return this.toView(doc);
@@ -119,6 +118,15 @@ export class SettingsService {
 
   async getLogoBuffer(): Promise<{ buffer: Buffer; mimeType: string } | null> {
     const doc = await this.getOrCreateDoc();
+    if (doc.logoDataUri) {
+      const match = /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(doc.logoDataUri);
+      if (match) {
+        return {
+          mimeType: match[1],
+          buffer: Buffer.from(match[2], 'base64'),
+        };
+      }
+    }
     if (!doc.logoPath || !fs.existsSync(doc.logoPath)) {
       return null;
     }
@@ -129,6 +137,10 @@ export class SettingsService {
   }
 
   async getLogoDataUri(): Promise<string | null> {
+    const doc = await this.getOrCreateDoc();
+    if (doc.logoDataUri) {
+      return doc.logoDataUri;
+    }
     const logo = await this.getLogoBuffer();
     if (!logo) {
       return null;
@@ -137,7 +149,7 @@ export class SettingsService {
   }
 
   toView(doc: SettingsDocument): SettingsView {
-    const hasLogo = Boolean(doc.logoPath && fs.existsSync(doc.logoPath));
+    const hasLogo = Boolean(doc.logoDataUri || (doc.logoPath && fs.existsSync(doc.logoPath)));
     const versionParam = doc.updatedAt ? `?v=${doc.updatedAt.getTime()}` : '';
     return {
       id: doc._id.toString(),

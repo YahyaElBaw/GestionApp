@@ -17,6 +17,9 @@ export class Settings {
   @Prop({ type: String, default: null })
   logoPath!: string | null;
 
+  @Prop({ type: String, default: null })
+  logoDataUri?: string | null;
+
   @Prop({ default: 'TND', trim: true, maxlength: 10 })
   currency!: string;
 
