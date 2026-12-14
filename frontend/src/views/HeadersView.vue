@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { LayoutTemplate, Pencil, Plus, Star, Trash2 } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import {
   createHeaderApi,
   deleteHeaderApi,
@@ -16,6 +17,7 @@ import { useAuthStore } from '../stores/auth';
 import { useSettingsStore } from '../stores/settings';
 import { useToastStore } from '../stores/toast';
 
+const route = useRoute();
 const authStore = useAuthStore();
 const settingsStore = useSettingsStore();
 const toastStore = useToastStore();
@@ -133,8 +135,12 @@ async function handleDelete(): Promise<void> {
   }
 }
 
-onMounted(() => {
-  void loadHeaders();
+onMounted(async () => {
+  await loadHeaders();
+  if (isAdmin.value && typeof route.query.edit === 'string') {
+    const target = items.value.find((h) => h.id === route.query.edit);
+    if (target) openEdit(target);
+  }
 });
 </script>
 

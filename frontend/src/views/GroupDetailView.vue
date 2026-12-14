@@ -419,7 +419,7 @@ onMounted(async () => {
           {{ detail.group.isClosed ? 'Réouvrir' : 'Clôturer' }}
         </button>
         <button type="button" class="btn btn-secondary" @click="pdfModalOpen = true">
-          Exporter PDF
+          Exporter
         </button>
       </div>
     </div>

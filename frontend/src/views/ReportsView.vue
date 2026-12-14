@@ -168,7 +168,7 @@ onMounted(async () => {
             {{ loadingPreview ? 'Calcul...' : 'Prévisualiser' }}
           </button>
           <button type="button" class="btn btn-primary" @click="pdfModalOpen = true">
-            Télécharger PDF
+            Exporter
           </button>
         </div>
       </div>

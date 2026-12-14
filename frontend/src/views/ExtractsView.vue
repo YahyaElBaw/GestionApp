@@ -289,7 +289,7 @@ onUnmounted(() => {
       <div class="flex flex-wrap items-center gap-2.5">
         <button type="button" class="btn btn-secondary" @click="pdfModalOpen = true">
           <FileText :size="16" :stroke-width="1.75" />
-          <span>Exporter PDF</span>
+          <span>Exporter</span>
         </button>
         <button type="button" class="btn btn-expense" @click="openCreate">+ Nouvelle sortie</button>
       </div>

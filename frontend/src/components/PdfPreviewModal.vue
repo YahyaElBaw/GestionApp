@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { Download, FileText, RefreshCw } from 'lucide-vue-next';
+import { Download, ExternalLink, FileText, Printer, RefreshCw } from 'lucide-vue-next';
 import { computed, onUnmounted, ref, watch } from 'vue';
-import { fetchHeadersApi, type HeaderAlignment, type PdfHeaderItem } from '../api/headers.api';
+import { useRouter } from 'vue-router';
+import { fetchHeadersApi, type PdfHeaderItem } from '../api/headers.api';
 import { extractApiErrorMessage } from '../api/http';
 import { downloadReportPdfApi, type ReportQueryParams } from '../api/reports.api';
+import { useAuthStore } from '../stores/auth';
 import { useToastStore } from '../stores/toast';
 import Modal from './Modal.vue';
 
@@ -16,7 +18,7 @@ const props = withDefaults(
     showGroupToggle?: boolean;
   }>(),
   {
-    title: 'Aperçu & Options PDF',
+    title: 'Aperçu & Export',
     showCategoryToggle: false,
     showGroupToggle: false,
   },
@@ -26,7 +28,10 @@ const emit = defineEmits<{
   (e: 'close'): void;
 }>();
 
+const router = useRouter();
+const authStore = useAuthStore();
 const toastStore = useToastStore();
+const isAdmin = computed(() => authStore.user?.role === 'admin');
 
 // Standard header toggles
 const includeLogo = ref(true);
@@ -54,22 +59,17 @@ const hasBreakdownSection = computed(
   () => props.reportParams?.type !== 'entries' && props.reportParams?.type !== 'group',
 );
 
-// Custom header ("Détails personnalisés") mode
+// Custom header ("Détails personnalisés") mode — select from saved headers
 const useCustomHeader = ref(false);
 const savedHeaders = ref<PdfHeaderItem[]>([]);
 const selectedHeaderId = ref('');
-const customHeaderTitle = ref('');
-const customHeaderSubtitle = ref('');
-const customHeaderDetails = ref('');
-const customHeaderColor = ref('#4F46E5');
-const customHeaderAlign = ref<HeaderAlignment>('left');
-const customHeaderShowLogo = ref(true);
 
 const loading = ref(false);
 const error = ref<string | null>(null);
 const previewUrl = ref<string | null>(null);
 const currentBlob = ref<Blob | null>(null);
 const currentFileName = ref('rapport.pdf');
+const iframeRef = ref<HTMLIFrameElement | null>(null);
 
 const iframeSrc = computed(() =>
   previewUrl.value ? `${previewUrl.value}#toolbar=0&navpanes=0&scrollbar=1&view=FitH` : '',
@@ -85,25 +85,12 @@ function revokePreviewUrl(): void {
   }
 }
 
-function applySelectedHeader(headerId: string): void {
-  selectedHeaderId.value = headerId;
-  const found = savedHeaders.value.find((h) => h.id === headerId);
-  if (found) {
-    customHeaderTitle.value = found.title;
-    customHeaderSubtitle.value = found.subtitle;
-    customHeaderDetails.value = found.details;
-    customHeaderColor.value = found.accentColor || '#4F46E5';
-    customHeaderAlign.value = found.alignment || 'left';
-    customHeaderShowLogo.value = found.showLogo;
-  }
-}
-
 async function loadSavedHeaders(): Promise<void> {
   try {
     savedHeaders.value = await fetchHeadersApi();
     if (!selectedHeaderId.value && savedHeaders.value.length > 0) {
       const def = savedHeaders.value.find((h) => h.isDefault) ?? savedHeaders.value[0];
-      if (def) applySelectedHeader(def.id);
+      if (def) selectedHeaderId.value = def.id;
     }
   } catch {
     // Non-blocking if headers cannot be loaded
@@ -137,12 +124,6 @@ async function generatePreview(): Promise<void> {
       useCustomHeader: useCustomHeader.value,
       headerId:
         useCustomHeader.value && selectedHeaderId.value ? selectedHeaderId.value : undefined,
-      customHeaderTitle: useCustomHeader.value ? customHeaderTitle.value.trim() : undefined,
-      customHeaderSubtitle: useCustomHeader.value ? customHeaderSubtitle.value.trim() : undefined,
-      customHeaderDetails: useCustomHeader.value ? customHeaderDetails.value.trim() : undefined,
-      customHeaderColor: useCustomHeader.value ? customHeaderColor.value : undefined,
-      customHeaderAlign: useCustomHeader.value ? customHeaderAlign.value : undefined,
-      customHeaderShowLogo: useCustomHeader.value ? customHeaderShowLogo.value : undefined,
     });
 
     if (seq !== requestSeq) return;
@@ -217,17 +198,13 @@ watch(
     includeFooter,
     useCustomHeader,
     selectedHeaderId,
-    customHeaderAlign,
-    customHeaderShowLogo,
   ],
   () => scheduleRefresh(120),
 );
 
-watch([customTitle, customNote, customHeaderTitle, customHeaderSubtitle, customHeaderDetails], () =>
-  scheduleRefresh(350),
-);
+watch([customTitle, customNote], () => scheduleRefresh(350));
 
-function handleDownload(): void {
+function handleDownloadPdf(): void {
   if (!currentBlob.value) return;
   const url = URL.createObjectURL(currentBlob.value);
   const link = document.createElement('a');
@@ -240,6 +217,33 @@ function handleDownload(): void {
   toastStore.success('PDF téléchargé.');
 }
 
+function handlePrint(): void {
+  if (!previewUrl.value) return;
+  try {
+    const win = iframeRef.value?.contentWindow;
+    if (win) {
+      win.focus();
+      win.print();
+      return;
+    }
+  } catch {
+    // Fallback below
+  }
+  const opened = window.open(previewUrl.value, '_blank', 'noopener,noreferrer');
+  if (opened) {
+    opened.addEventListener('load', () => opened.print(), { once: true });
+  }
+}
+
+function goToEditHeader(): void {
+  emit('close');
+  if (selectedHeaderId.value) {
+    void router.push({ path: '/headers', query: { edit: selectedHeaderId.value } });
+  } else {
+    void router.push({ path: '/headers' });
+  }
+}
+
 onUnmounted(() => {
   if (refreshTimer) clearTimeout(refreshTimer);
   revokePreviewUrl();
@@ -249,14 +253,14 @@ onUnmounted(() => {
 <template>
   <Modal :open="open" :title="title" max-width-class="max-w-6xl" @close="emit('close')">
     <div class="grid gap-5 lg:grid-cols-[340px_1fr]">
-      <!-- Left: Switch Toggles & Custom Header -->
+      <!-- Left: Switch Toggles & Header Picker -->
       <div class="space-y-4 rounded-xl border border-border bg-surface-2/60 p-4">
         <!-- Mode switch: En-tête personnalisé -->
         <div class="rounded-xl border border-primary/25 bg-primary-soft/50 p-3">
           <div class="flex items-center justify-between gap-2">
             <div>
               <p class="text-xs font-semibold text-text">Détails personnalisés</p>
-              <p class="text-[11px] text-muted">Remplace l'en-tête par défaut</p>
+              <p class="text-[11px] text-muted">Utiliser un en-tête enregistré</p>
             </div>
             <button
               type="button"
@@ -275,83 +279,36 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- Custom Header Selector & Editor (when useCustomHeader is ON) -->
-        <div v-if="useCustomHeader" class="space-y-3 border-b border-border pb-4">
-          <div v-if="savedHeaders.length > 0">
-            <label for="pdf-saved-header" class="block text-xs font-medium text-muted">
-              Choisir un en-tête enregistré
-            </label>
-            <select
-              id="pdf-saved-header"
-              :value="selectedHeaderId"
-              class="input mt-1 h-9 text-xs"
-              @change="applySelectedHeader(($event.target as HTMLSelectElement).value)"
-            >
-              <option value="">Personnaliser manuellement</option>
-              <option v-for="hdr in savedHeaders" :key="hdr.id" :value="hdr.id">
-                {{ hdr.name }}{{ hdr.isDefault ? ' (par défaut)' : '' }}
-              </option>
-            </select>
-          </div>
+        <!-- Custom Header Selector ONLY + simple Edit Link -->
+        <div v-if="useCustomHeader" class="space-y-2.5 border-b border-border pb-4">
+          <label for="pdf-saved-header" class="block text-xs font-medium text-muted">
+            En-tête sélectionné
+          </label>
+          <select
+            id="pdf-saved-header"
+            v-model="selectedHeaderId"
+            class="input h-10 text-sm"
+            :disabled="savedHeaders.length === 0"
+          >
+            <option v-if="savedHeaders.length === 0" value="">Aucun en-tête enregistré</option>
+            <option v-for="hdr in savedHeaders" :key="hdr.id" :value="hdr.id">
+              {{ hdr.name }}{{ hdr.isDefault ? ' (par défaut)' : '' }}
+            </option>
+          </select>
 
-          <div>
-            <label for="pdf-ch-title" class="block text-xs font-medium text-muted">
-              Titre de l'en-tête
-            </label>
-            <input
-              id="pdf-ch-title"
-              v-model="customHeaderTitle"
-              type="text"
-              maxlength="140"
-              placeholder="Ex. SOCIÉTÉ XYZ"
-              class="input mt-1 h-9 text-xs"
-            />
-          </div>
-
-          <div>
-            <label for="pdf-ch-sub" class="block text-xs font-medium text-muted">
-              Sous-titre
-            </label>
-            <input
-              id="pdf-ch-sub"
-              v-model="customHeaderSubtitle"
-              type="text"
-              maxlength="160"
-              placeholder="Ex. Service Trésorerie"
-              class="input mt-1 h-9 text-xs"
-            />
-          </div>
-
-          <div>
-            <label for="pdf-ch-details" class="block text-xs font-medium text-muted">
-              Détails / Coordonnées
-            </label>
-            <textarea
-              id="pdf-ch-details"
-              v-model="customHeaderDetails"
-              rows="2"
-              maxlength="500"
-              placeholder="Adresse, MF, Téléphone..."
-              class="mt-1 w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-xs text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
-
-          <div class="flex items-center justify-between gap-2 text-xs">
-            <span class="text-text">Logo dans l'en-tête</span>
-            <button
-              type="button"
-              role="switch"
-              :aria-checked="customHeaderShowLogo"
-              class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors"
-              :class="customHeaderShowLogo ? 'bg-primary' : 'bg-border-strong'"
-              @click="customHeaderShowLogo = !customHeaderShowLogo"
-            >
-              <span
-                class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
-                :class="customHeaderShowLogo ? 'translate-x-6' : 'translate-x-1'"
-              />
-            </button>
-          </div>
+          <button
+            v-if="isAdmin"
+            type="button"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+            @click="goToEditHeader"
+          >
+            <ExternalLink :size="13" :stroke-width="2" />
+            <span>
+              {{
+                savedHeaders.length === 0 ? 'Créer un en-tête dans En-tête' : 'Modifier cet en-tête'
+              }}
+            </span>
+          </button>
         </div>
 
         <!-- Standard Header Toggles (when useCustomHeader is OFF) -->
@@ -443,7 +400,7 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- Content Toggles -->
+        <!-- Content & Section Toggles -->
         <div class="space-y-2.5">
           <h4 class="text-xs font-semibold uppercase tracking-wider text-muted">
             Contenu du tableau
@@ -652,6 +609,7 @@ onUnmounted(() => {
 
           <iframe
             v-else-if="previewUrl"
+            ref="iframeRef"
             :src="iframeSrc"
             title="Aperçu du document PDF"
             class="h-full w-full border-0 bg-white"
@@ -671,16 +629,25 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div class="mt-4 flex items-center justify-end gap-3">
+        <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
           <button type="button" class="btn btn-secondary" @click="emit('close')">Fermer</button>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            :disabled="!previewUrl || loading"
+            @click="handlePrint"
+          >
+            <Printer :size="16" :stroke-width="1.75" />
+            <span>Imprimer</span>
+          </button>
           <button
             type="button"
             class="btn btn-primary"
             :disabled="!currentBlob || loading"
-            @click="handleDownload"
+            @click="handleDownloadPdf"
           >
             <Download :size="16" :stroke-width="1.75" />
-            <span>Télécharger le PDF</span>
+            <span>PDF</span>
           </button>
         </div>
       </div>
