@@ -150,17 +150,72 @@ async function createWindow() {
   await mainWindow.loadURL(`http://127.0.0.1:${port}/`);
 }
 
+let lastUpdaterState = {
+  status: 'idle',
+  version: null,
+  percent: 0,
+  message: null,
+};
+
+function emitUpdaterStatus(next) {
+  lastUpdaterState = { ...lastUpdaterState, ...next };
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('updater:status', lastUpdaterState);
+  }
+}
+
 function setupAutoUpdater() {
   if (!app.isPackaged) return;
 
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
 
+  autoUpdater.on('checking-for-update', () => {
+    emitUpdaterStatus({ status: 'checking', percent: 0, message: null });
+  });
+
+  autoUpdater.on('update-available', (info) => {
+    emitUpdaterStatus({
+      status: 'available',
+      version: info?.version || null,
+      percent: 0,
+      message: null,
+    });
+  });
+
+  autoUpdater.on('update-not-available', (info) => {
+    emitUpdaterStatus({
+      status: 'not-available',
+      version: info?.version || app.getVersion(),
+      percent: 0,
+      message: null,
+    });
+  });
+
+  autoUpdater.on('download-progress', (progress) => {
+    emitUpdaterStatus({
+      status: 'downloading',
+      percent: Math.round(progress?.percent || 0),
+      message: null,
+    });
+  });
+
   autoUpdater.on('error', (err) => {
     console.error('[autoUpdater] Error:', err?.message || err);
+    emitUpdaterStatus({
+      status: 'error',
+      message: err?.message || 'Erreur lors de la vérification des mises à jour.',
+    });
   });
 
   autoUpdater.on('update-downloaded', async (info) => {
+    emitUpdaterStatus({
+      status: 'downloaded',
+      version: info?.version || null,
+      percent: 100,
+      message: null,
+    });
+
     const result = await dialog.showMessageBox(mainWindow, {
       type: 'info',
       title: 'Mise à jour disponible',
@@ -180,6 +235,42 @@ function setupAutoUpdater() {
     console.error('[autoUpdater] Check failed:', err?.message || err);
   });
 }
+
+ipcMain.handle('updater:get-version', () => app.getVersion());
+
+ipcMain.handle('updater:get-status', () => lastUpdaterState);
+
+ipcMain.handle('updater:check', async () => {
+  if (!app.isPackaged) {
+    const devState = {
+      status: 'dev',
+      version: app.getVersion(),
+      percent: 0,
+      message: 'La mise à jour automatique fonctionne uniquement dans la version installée (.exe).',
+    };
+    emitUpdaterStatus(devState);
+    return devState;
+  }
+
+  emitUpdaterStatus({ status: 'checking', percent: 0, message: null });
+  try {
+    await autoUpdater.checkForUpdates();
+    return lastUpdaterState;
+  } catch (err) {
+    const errState = {
+      status: 'error',
+      message: err?.message || 'Impossible de vérifier les mises à jour.',
+    };
+    emitUpdaterStatus(errState);
+    return errState;
+  }
+});
+
+ipcMain.on('updater:install', () => {
+  if (app.isPackaged) {
+    autoUpdater.quitAndInstall();
+  }
+});
 
 ipcMain.on('titlebar:theme', (_event, isDark) => {
   if (!mainWindow || mainWindow.isDestroyed()) return;

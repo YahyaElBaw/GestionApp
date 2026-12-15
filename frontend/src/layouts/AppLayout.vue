@@ -2,6 +2,7 @@
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Download,
   FolderKanban,
   History,
   LayoutDashboard,
@@ -11,6 +12,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  RefreshCw,
   Settings,
   Sun,
   Tag,
@@ -22,6 +24,7 @@ import {
 import { computed, onMounted, ref, watch, type Component } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
+import { useAppUpdater } from '../composables/useAppUpdater';
 import { useSettingsStore } from '../stores/settings';
 import { useTheme } from '../composables/useTheme';
 import { useToastStore } from '../stores/toast';
@@ -70,6 +73,7 @@ const authStore = useAuthStore();
 const settingsStore = useSettingsStore();
 const { isDark, toggleTheme } = useTheme();
 const toastStore = useToastStore();
+const { isElectronDesktop, updaterState, checkForUpdates, installUpdate } = useAppUpdater();
 
 watch(
   isDark,
@@ -295,6 +299,42 @@ onMounted(() => {
         </div>
 
         <div class="flex items-center gap-2" style="-webkit-app-region: no-drag">
+          <button
+            v-if="isElectronDesktop && updaterState.status === 'downloaded'"
+            type="button"
+            class="inline-flex h-9 items-center gap-1.5 rounded-control bg-primary px-3 text-xs font-semibold text-white shadow-card hover:brightness-110"
+            @click="installUpdate"
+          >
+            <Download :size="15" :stroke-width="1.75" />
+            <span>Installer MÀJ v{{ updaterState.version }}</span>
+          </button>
+
+          <span
+            v-else-if="isElectronDesktop && updaterState.status === 'downloading'"
+            class="inline-flex h-9 items-center gap-1.5 rounded-control border border-primary/30 bg-primary-soft px-3 text-xs font-semibold text-primary"
+          >
+            <RefreshCw :size="14" class="animate-spin" />
+            <span>MÀJ {{ updaterState.percent }}%</span>
+          </span>
+
+          <button
+            v-else-if="isElectronDesktop"
+            type="button"
+            title="Vérifier les mises à jour"
+            class="inline-flex h-9 items-center gap-1.5 rounded-control border border-border bg-surface px-2.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-text"
+            :disabled="updaterState.status === 'checking'"
+            @click="checkForUpdates"
+          >
+            <RefreshCw
+              :size="15"
+              :stroke-width="1.75"
+              :class="updaterState.status === 'checking' ? 'animate-spin text-primary' : ''"
+            />
+            <span class="hidden sm:inline">
+              {{ updaterState.status === 'checking' ? 'Vérification...' : 'Mise à jour' }}
+            </span>
+          </button>
+
           <button
             type="button"
             class="inline-flex h-9 w-9 items-center justify-center rounded-control border border-border bg-surface text-muted hover:bg-surface-2 hover:text-text"

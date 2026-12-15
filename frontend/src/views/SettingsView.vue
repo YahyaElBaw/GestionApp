@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { Download, RefreshCw } from 'lucide-vue-next';
 import { extractApiErrorMessage } from '../api/http';
+import { useAppUpdater } from '../composables/useAppUpdater';
 import { useAuthStore } from '../stores/auth';
 import { useSettingsStore } from '../stores/settings';
 import { useToastStore } from '../stores/toast';
@@ -9,6 +11,8 @@ const authStore = useAuthStore();
 const isAdmin = computed(() => authStore.user?.role === 'admin');
 const settingsStore = useSettingsStore();
 const toastStore = useToastStore();
+const { isElectronDesktop, currentVersion, updaterState, checkForUpdates, installUpdate } =
+  useAppUpdater();
 
 const companyName = ref('');
 const address = ref('');
@@ -200,5 +204,82 @@ async function handleLogoSelected(event: Event): Promise<void> {
         Seuls les administrateurs peuvent modifier les paramètres de l'entreprise.
       </p>
     </form>
+
+    <!-- Desktop App Updates -->
+    <div
+      v-if="isElectronDesktop"
+      class="space-y-4 rounded-xl border border-border bg-surface p-6 shadow-card"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-text">Mises à jour de l'application</h2>
+          <p class="text-xs text-muted">
+            Version installée :
+            <span class="font-mono font-semibold text-text">v{{ currentVersion || '0.1.0' }}</span>
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            v-if="updaterState.status === 'downloaded'"
+            type="button"
+            class="btn btn-primary btn-sm"
+            @click="installUpdate"
+          >
+            <Download :size="15" />
+            Redémarrer et installer (v{{ updaterState.version }})
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            :disabled="updaterState.status === 'checking' || updaterState.status === 'downloading'"
+            @click="checkForUpdates"
+          >
+            <RefreshCw
+              :size="15"
+              :class="updaterState.status === 'checking' ? 'animate-spin' : ''"
+            />
+            {{
+              updaterState.status === 'checking'
+                ? 'Vérification...'
+                : 'Vérifier les mises à jour'
+            }}
+          </button>
+        </div>
+      </div>
+
+      <div
+        v-if="updaterState.status === 'downloading'"
+        class="space-y-1.5 rounded-lg border border-border bg-surface-2 p-3"
+      >
+        <div class="flex items-center justify-between text-xs font-medium text-text">
+          <span>Téléchargement de la version {{ updaterState.version ?? '' }}...</span>
+          <span class="font-mono">{{ updaterState.percent }} %</span>
+        </div>
+        <div class="h-2 w-full overflow-hidden rounded-full bg-surface-3">
+          <div
+            class="h-full rounded-full bg-primary transition-all duration-200"
+            :style="{ width: `${updaterState.percent}%` }"
+          />
+        </div>
+      </div>
+
+      <p v-else-if="updaterState.status === 'available'" class="text-xs font-medium text-primary">
+        Nouvelle version {{ updaterState.version }} trouvée. Téléchargement en cours...
+      </p>
+      <p v-else-if="updaterState.status === 'not-available'" class="text-xs font-medium text-income">
+        Votre application est à jour.
+      </p>
+      <p v-else-if="updaterState.status === 'downloaded'" class="text-xs font-medium text-income">
+        La version {{ updaterState.version }} est prête. Cliquez sur « Redémarrer et installer ».
+      </p>
+      <p
+        v-else-if="updaterState.status === 'error' || updaterState.status === 'dev'"
+        class="text-xs text-muted"
+      >
+        {{ updaterState.message }}
+      </p>
+    </div>
   </div>
 </template>
