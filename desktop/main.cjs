@@ -1,0 +1,147 @@
+const { app, BrowserWindow, shell } = require('electron');
+const fs = require('fs');
+const http = require('http');
+const https = require('https');
+const path = require('path');
+
+const BACKEND_ORIGIN = process.env.GESTION_BACKEND_URL || 'https://gestion-app-ten-rust.vercel.app';
+const WEB_DIR = path.join(__dirname, 'web');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ico': 'image/x-icon',
+};
+
+function rewriteSetCookieForLocalhost(cookies) {
+  if (!Array.isArray(cookies)) return cookies;
+  return cookies.map((cookie) =>
+    cookie
+      .replace(/;\s*Domain=[^;]+/gi, '')
+      .replace(/;\s*Secure/gi, '')
+      .replace(/;\s*SameSite=None/gi, '; SameSite=Lax'),
+  );
+}
+
+function proxyApiRequest(req, res) {
+  const targetUrl = new URL(req.url, BACKEND_ORIGIN);
+  const client = targetUrl.protocol === 'https:' ? https : http;
+
+  const headers = { ...req.headers };
+  headers.host = targetUrl.host;
+  headers.origin = BACKEND_ORIGIN;
+  delete headers['accept-encoding'];
+
+  const proxyReq = client.request(
+    targetUrl,
+    {
+      method: req.method,
+      headers,
+    },
+    (proxyRes) => {
+      const resHeaders = { ...proxyRes.headers };
+      if (resHeaders['set-cookie']) {
+        resHeaders['set-cookie'] = rewriteSetCookieForLocalhost(resHeaders['set-cookie']);
+      }
+      res.writeHead(proxyRes.statusCode || 502, resHeaders);
+      proxyRes.pipe(res);
+    },
+  );
+
+  proxyReq.on('error', (err) => {
+    if (!res.headersSent) {
+      res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
+    }
+    res.end(
+      JSON.stringify({
+        statusCode: 502,
+        message: `Impossible de contacter le serveur (${err.message})`,
+      }),
+    );
+  });
+
+  req.pipe(proxyReq);
+}
+
+function serveStatic(req, res) {
+  const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  const safePath = path.normalize(urlPath).replace(/^(\.\.[/\\])+/, '');
+  let filePath = path.join(WEB_DIR, safePath === '/' ? 'index.html' : safePath);
+
+  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    filePath = path.join(WEB_DIR, 'index.html');
+  }
+
+  const ext = path.extname(filePath).toLowerCase();
+  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+  res.writeHead(200, { 'Content-Type': contentType });
+  fs.createReadStream(filePath).pipe(res);
+}
+
+function startLocalServer() {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      if (req.url && req.url.startsWith('/api')) {
+        proxyApiRequest(req, res);
+        return;
+      }
+      serveStatic(req, res);
+    });
+
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      resolve({ server, port: addr.port });
+    });
+  });
+}
+
+let mainWindow = null;
+let localServer = null;
+
+async function createWindow() {
+  const { server, port } = await startLocalServer();
+  localServer = server;
+
+  mainWindow = new BrowserWindow({
+    width: 1320,
+    height: 840,
+    minWidth: 960,
+    minHeight: 640,
+    title: 'Gestion — Trésorerie',
+    autoHideMenuBar: true,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('http://127.0.0.1') || url.startsWith('blob:')) {
+      return { action: 'allow' };
+    }
+    void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+
+  await mainWindow.loadURL(`http://127.0.0.1:${port}/`);
+}
+
+app.whenReady().then(createWindow);
+
+app.on('window-all-closed', () => {
+  if (localServer) {
+    localServer.close();
+  }
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});

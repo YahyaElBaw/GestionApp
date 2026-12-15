@@ -4,6 +4,8 @@ node_modules/
 # Build outputs
 dist/
 build/
+desktop/web/
+desktop/dist-electron/
 
 # Environment files
 .env
