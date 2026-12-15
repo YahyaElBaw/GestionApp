@@ -35,16 +35,36 @@ jobs:
         working-directory: desktop
         run: npm ci
 
-      - name: Bump desktop version for release
-        if: "!startsWith(github.ref, 'refs/tags/v')"
+      - name: Resolve release version and tag
+        id: version
         working-directory: desktop
         shell: pwsh
         run: |
-          $version = "0.1.$($env:GITHUB_RUN_NUMBER)"
-          npm version $version --no-git-tag-version
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $tag = $env:GITHUB_REF_NAME
+            $ver = $tag.TrimStart('v')
+          } else {
+            $ver = "0.1.$($env:GITHUB_RUN_NUMBER)"
+            $tag = "v$ver"
+            npm version $ver --no-git-tag-version
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
-      - name: Build and publish Windows installer
+      - name: Build Windows installer
         working-directory: desktop
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run release
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run build
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Gestion ${{ steps.version.outputs.tag }}
+          make_latest: true
+          files: |
+            desktop/dist-electron/Gestion Setup *.exe
+            desktop/dist-electron/Gestion Setup *.exe.blockmap
+            desktop/dist-electron/Gestion *.exe
+            desktop/dist-electron/latest.yml
