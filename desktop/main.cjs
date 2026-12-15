@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const fs = require('fs');
 const http = require('http');
@@ -117,13 +117,26 @@ async function createWindow() {
     height: 840,
     minWidth: 960,
     minHeight: 640,
+    show: false,
     title: 'Gestion — Trésorerie',
     icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: true,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: '#00000000',
+      symbolColor: '#4B5569',
+      height: 64,
+    },
     webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
     },
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.maximize();
+    mainWindow.show();
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -167,6 +180,17 @@ function setupAutoUpdater() {
     console.error('[autoUpdater] Check failed:', err?.message || err);
   });
 }
+
+ipcMain.on('titlebar:theme', (_event, isDark) => {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (typeof mainWindow.setTitleBarOverlay === 'function') {
+    mainWindow.setTitleBarOverlay({
+      color: '#00000000',
+      symbolColor: isDark ? '#B2BCD2' : '#4B5569',
+      height: 64,
+    });
+  }
+});
 
 app.whenReady().then(async () => {
   await createWindow();

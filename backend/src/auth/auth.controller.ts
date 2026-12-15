@@ -13,7 +13,7 @@ import { Public } from '../common/decorators/public.decorator';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
 
 function buildCookieOptions(): CookieOptions {
   const isProd = process.env.NODE_ENV === 'production';
@@ -48,7 +48,7 @@ export class AuthController {
     const { accessToken, user } = await this.authService.login(dto);
     res.cookie(AUTH_COOKIE_NAME, accessToken, {
       ...buildCookieOptions(),
-      maxAge: SEVEN_DAYS_MS,
+      maxAge: THREE_HOURS_MS,
     });
     return { user };
   }

@@ -19,7 +19,7 @@ import {
   Users,
   X,
 } from 'lucide-vue-next';
-import { computed, onMounted, ref, type Component } from 'vue';
+import { computed, onMounted, ref, watch, type Component } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useSettingsStore } from '../stores/settings';
@@ -34,6 +34,21 @@ interface NavItem {
 }
 
 const SIDEBAR_COLLAPSED_KEY = 'gestion.sidebarCollapsed';
+
+interface ElectronWindowBridge {
+  isElectron?: boolean;
+  setTitleBarTheme?: (isDark: boolean) => void;
+}
+
+const electronBridge =
+  typeof window !== 'undefined'
+    ? (window as unknown as { electronWindow?: ElectronWindowBridge }).electronWindow
+    : undefined;
+const isElectron = Boolean(electronBridge?.isElectron);
+
+function refreshApp(): void {
+  window.location.reload();
+}
 
 const allNavItems: NavItem[] = [
   { label: 'Tableau de bord', to: '/', icon: LayoutDashboard },
@@ -55,6 +70,14 @@ const authStore = useAuthStore();
 const settingsStore = useSettingsStore();
 const { isDark, toggleTheme } = useTheme();
 const toastStore = useToastStore();
+
+watch(
+  isDark,
+  (val) => {
+    electronBridge?.setTitleBarTheme?.(val);
+  },
+  { immediate: true },
+);
 
 const sidebarOpen = ref(false);
 const collapsed = ref(false);
@@ -134,7 +157,13 @@ onMounted(() => {
         class="flex h-16 shrink-0 items-center justify-between border-b border-border px-4"
         :class="collapsed ? 'lg:justify-center lg:px-2' : ''"
       >
-        <div class="flex min-w-0 items-center gap-3">
+        <button
+          type="button"
+          title="Actualiser l'application"
+          style="-webkit-app-region: no-drag"
+          class="flex min-w-0 cursor-pointer items-center gap-3 rounded-control px-1.5 py-1 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          @click="refreshApp"
+        >
           <img
             v-if="settingsStore.logoFullUrl"
             :src="settingsStore.logoFullUrl"
@@ -153,7 +182,7 @@ onMounted(() => {
             </p>
             <p class="text-[11px] font-medium text-muted">Trésorerie</p>
           </div>
-        </div>
+        </button>
 
         <button
           type="button"
@@ -236,9 +265,11 @@ onMounted(() => {
     <div class="flex min-w-0 flex-1 flex-col">
       <!-- Sticky Topbar -->
       <header
-        class="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-surface/90 px-4 backdrop-blur-md sm:px-6"
+        :style="isElectron ? '-webkit-app-region: drag' : undefined"
+        :class="isElectron ? 'pr-[148px]' : 'sm:px-6'"
+        class="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-surface/90 px-4 backdrop-blur-md"
       >
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3" style="-webkit-app-region: no-drag">
           <button
             type="button"
             class="inline-flex h-9 w-9 items-center justify-center rounded-control border border-border bg-surface text-text hover:bg-surface-2 lg:hidden"
@@ -263,7 +294,7 @@ onMounted(() => {
           </h2>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2" style="-webkit-app-region: no-drag">
           <button
             type="button"
             class="inline-flex h-9 w-9 items-center justify-center rounded-control border border-border bg-surface text-muted hover:bg-surface-2 hover:text-text"
