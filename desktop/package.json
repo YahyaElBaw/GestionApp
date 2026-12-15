@@ -22,7 +22,8 @@
       {
         "provider": "github",
         "owner": "YahyaElBaw",
-        "repo": "GestionApp"
+        "repo": "GestionApp",
+        "releaseType": "release"
       }
     ],
     "files": [

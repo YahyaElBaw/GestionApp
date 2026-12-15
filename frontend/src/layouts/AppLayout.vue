@@ -73,7 +73,7 @@ const authStore = useAuthStore();
 const settingsStore = useSettingsStore();
 const { isDark, toggleTheme } = useTheme();
 const toastStore = useToastStore();
-const { isElectronDesktop, updaterState, checkForUpdates, installUpdate } = useAppUpdater();
+const { isElectronDesktop, updaterState, installUpdate } = useAppUpdater();
 
 watch(
   isDark,
@@ -224,6 +224,45 @@ onMounted(() => {
         </RouterLink>
       </nav>
 
+      <!-- Update Banner (above user details in sidebar when an update is available/ready) -->
+      <div
+        v-if="
+          isElectronDesktop &&
+          (updaterState.status === 'available' ||
+            updaterState.status === 'downloading' ||
+            updaterState.status === 'downloaded')
+        "
+        class="shrink-0 border-t border-border px-3 py-2"
+      >
+        <button
+          v-if="updaterState.status === 'downloaded'"
+          type="button"
+          :title="collapsed ? `Mettre à jour (v${updaterState.version})` : undefined"
+          class="flex w-full items-center justify-center gap-2 rounded-control bg-primary px-3 py-2 text-xs font-semibold text-white shadow-card transition-all hover:brightness-110"
+          @click="installUpdate"
+        >
+          <Download :size="15" :stroke-width="2" class="shrink-0" />
+          <span v-if="!collapsed" class="truncate">
+            Mettre à jour (v{{ updaterState.version }})
+          </span>
+        </button>
+
+        <div
+          v-else
+          :title="collapsed ? `Téléchargement MÀJ (${updaterState.percent}%)` : undefined"
+          class="flex w-full items-center justify-center gap-2 rounded-control border border-primary/30 bg-primary-soft px-3 py-2 text-xs font-semibold text-primary"
+        >
+          <RefreshCw :size="14" class="shrink-0 animate-spin" />
+          <span v-if="!collapsed" class="truncate">
+            {{
+              updaterState.status === 'downloading'
+                ? `MÀJ en cours (${updaterState.percent}%)`
+                : 'Mise à jour détectée...'
+            }}
+          </span>
+        </div>
+      </div>
+
       <div class="shrink-0 border-t border-border bg-surface-2/50 p-3">
         <div class="mb-2.5 flex items-center gap-2.5" :class="collapsed ? 'lg:justify-center' : ''">
           <div
@@ -299,42 +338,6 @@ onMounted(() => {
         </div>
 
         <div class="flex items-center gap-2" style="-webkit-app-region: no-drag">
-          <button
-            v-if="isElectronDesktop && updaterState.status === 'downloaded'"
-            type="button"
-            class="inline-flex h-9 items-center gap-1.5 rounded-control bg-primary px-3 text-xs font-semibold text-white shadow-card hover:brightness-110"
-            @click="installUpdate"
-          >
-            <Download :size="15" :stroke-width="1.75" />
-            <span>Installer MÀJ v{{ updaterState.version }}</span>
-          </button>
-
-          <span
-            v-else-if="isElectronDesktop && updaterState.status === 'downloading'"
-            class="inline-flex h-9 items-center gap-1.5 rounded-control border border-primary/30 bg-primary-soft px-3 text-xs font-semibold text-primary"
-          >
-            <RefreshCw :size="14" class="animate-spin" />
-            <span>MÀJ {{ updaterState.percent }}%</span>
-          </span>
-
-          <button
-            v-else-if="isElectronDesktop"
-            type="button"
-            title="Vérifier les mises à jour"
-            class="inline-flex h-9 items-center gap-1.5 rounded-control border border-border bg-surface px-2.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-text"
-            :disabled="updaterState.status === 'checking'"
-            @click="checkForUpdates"
-          >
-            <RefreshCw
-              :size="15"
-              :stroke-width="1.75"
-              :class="updaterState.status === 'checking' ? 'animate-spin text-primary' : ''"
-            />
-            <span class="hidden sm:inline">
-              {{ updaterState.status === 'checking' ? 'Vérification...' : 'Mise à jour' }}
-            </span>
-          </button>
-
           <button
             type="button"
             class="inline-flex h-9 w-9 items-center justify-center rounded-control border border-border bg-surface text-muted hover:bg-surface-2 hover:text-text"

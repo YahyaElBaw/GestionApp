@@ -234,6 +234,12 @@ function setupAutoUpdater() {
   void autoUpdater.checkForUpdatesAndNotify().catch((err) => {
     console.error('[autoUpdater] Check failed:', err?.message || err);
   });
+
+  setInterval(() => {
+    void autoUpdater.checkForUpdatesAndNotify().catch((err) => {
+      console.error('[autoUpdater] Periodic check failed:', err?.message || err);
+    });
+  }, 15 * 60 * 1000);
 }
 
 ipcMain.handle('updater:get-version', () => app.getVersion());
