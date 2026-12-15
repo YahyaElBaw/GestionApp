@@ -9,7 +9,8 @@
   "scripts": {
     "prepare:web": "node scripts/prepare.mjs",
     "start": "npm run prepare:web && electron .",
-    "build": "npm run prepare:web && electron-builder --win"
+    "build": "npm run prepare:web && electron-builder --win",
+    "release": "npm run prepare:web && electron-builder --win --publish always"
   },
   "build": {
     "appId": "com.gestion.bureau",
@@ -17,6 +18,13 @@
     "directories": {
       "output": "dist-electron"
     },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "YahyaElBaw",
+        "repo": "GestionApp"
+      }
+    ],
     "files": [
       "main.cjs",
       "build/icon.png",
@@ -41,5 +49,8 @@
   "devDependencies": {
     "electron": "^35.1.5",
     "electron-builder": "^26.0.12"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

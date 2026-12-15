@@ -1,4 +1,5 @@
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, dialog, shell } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const fs = require('fs');
 const http = require('http');
 const https = require('https');
@@ -136,7 +137,41 @@ async function createWindow() {
   await mainWindow.loadURL(`http://127.0.0.1:${port}/`);
 }
 
-app.whenReady().then(createWindow);
+function setupAutoUpdater() {
+  if (!app.isPackaged) return;
+
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  autoUpdater.on('error', (err) => {
+    console.error('[autoUpdater] Error:', err?.message || err);
+  });
+
+  autoUpdater.on('update-downloaded', async (info) => {
+    const result = await dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'Mise à jour disponible',
+      message: `La version ${info.version} de Gestion a été téléchargée.`,
+      detail: "Voulez-vous redémarrer l'application maintenant pour installer la mise à jour ?",
+      buttons: ['Redémarrer maintenant', 'Plus tard'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+
+    if (result.response === 0) {
+      autoUpdater.quitAndInstall();
+    }
+  });
+
+  void autoUpdater.checkForUpdatesAndNotify().catch((err) => {
+    console.error('[autoUpdater] Check failed:', err?.message || err);
+  });
+}
+
+app.whenReady().then(async () => {
+  await createWindow();
+  setupAutoUpdater();
+});
 
 app.on('window-all-closed', () => {
   if (localServer) {
