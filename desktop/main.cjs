@@ -117,6 +117,7 @@ async function createWindow() {
     minWidth: 960,
     minHeight: 640,
     title: 'Gestion — Trésorerie',
+    icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
