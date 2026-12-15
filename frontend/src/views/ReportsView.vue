@@ -416,17 +416,21 @@ onMounted(async () => {
 
     <!-- C) GROUP PREVIEW -->
     <div v-else-if="report?.type === 'group'" class="space-y-6">
-      <div class="grid gap-4 sm:grid-cols-3">
-        <StatCard :label="`Total — ${report.group.name}`" variant="negative">
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Montant initial">
+          <MoneyText :amount="report.group.amount" />
+        </StatCard>
+        <StatCard label="Entrées du groupe" variant="positive">
+          <MoneyText :amount="report.group.entriesAmount" positive />
+        </StatCard>
+        <StatCard :label="`Total dépensé — ${report.group.name}`" variant="negative">
           <MoneyText :amount="report.summary.totalGroupExtracts" class="text-expense" />
         </StatCard>
-        <StatCard label="Total de toutes les sorties (période)">
-          <MoneyText :amount="report.summary.allPeriodExtracts" />
-        </StatCard>
-        <StatCard label="Part du groupe" variant="highlight">
-          <span class="font-mono">
-            {{ report.summary.percentageOfAllExtracts.toFixed(2).replace('.', ',') }} %
-          </span>
+        <StatCard label="Reste" variant="highlight">
+          <MoneyText
+            :amount="report.group.remainingAmount"
+            :class="report.group.remainingAmountMillimes < 0 ? 'text-expense' : 'text-primary'"
+          />
         </StatCard>
       </div>
 

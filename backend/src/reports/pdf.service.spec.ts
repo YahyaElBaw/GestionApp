@@ -123,6 +123,8 @@ describe('PdfService', () => {
         isClosed: false,
         amount: '1000.000',
         amountMillimes: 1000000,
+        entriesAmount: '0.000',
+        entriesAmountMillimes: 0,
         spentAmount: '350.000',
         spentAmountMillimes: 350000,
         remainingAmount: '650.000',

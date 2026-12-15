@@ -950,12 +950,21 @@ export class PdfService {
     ];
 
     if (opts.includeSummary) {
+      const entriesTotalMillimes =
+        report.group.entriesAmountMillimes ??
+        (report.entries ?? []).reduce((acc, e) => acc + e.amountMillimes, 0);
       content.push(
         this.buildSummaryCards([
           {
-            label: 'Montant du groupe',
+            label: 'Montant initial',
             value: formatTND(report.group.amountMillimes, currency),
             fill: '#F1F4FA',
+          },
+          {
+            label: 'Entrées du groupe',
+            value: `+ ${formatTND(entriesTotalMillimes, currency)}`,
+            fill: '#E6FAF2',
+            valueColor: '#059669',
           },
           {
             label: 'Total dépensé',
@@ -968,11 +977,6 @@ export class PdfService {
             value: formatTND(report.group.remainingAmountMillimes, currency),
             fill: '#EEF0FF',
             valueColor: report.group.remainingAmountMillimes < 0 ? '#E11D48' : '#4F46E5',
-          },
-          {
-            label: 'Part des sorties',
-            value: formatPercent(report.summary.percentageOfAllExtracts),
-            fill: '#F1F4FA',
           },
         ]),
       );

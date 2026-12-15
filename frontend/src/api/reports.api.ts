@@ -82,6 +82,11 @@ export interface GroupReport {
   group: {
     id: string;
     name: string;
+    amount: string;
+    entriesAmount: string;
+    spentAmount: string;
+    remainingAmount: string;
+    remainingAmountMillimes: number;
     isArchived: boolean;
   };
   summary: {

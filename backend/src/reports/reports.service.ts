@@ -105,6 +105,8 @@ export interface GroupReportData {
     isClosed: boolean;
     amount: string;
     amountMillimes: number;
+    entriesAmount: string;
+    entriesAmountMillimes: number;
     spentAmount: string;
     spentAmountMillimes: number;
     remainingAmount: string;
@@ -646,12 +648,14 @@ export class ReportsService {
     const [
       totalGroupExtractsMillimes,
       allPeriodExtractsMillimes,
+      allTimeGroupEntriesMillimes,
       allTimeGroupSpentMillimes,
       extracts,
       entries,
     ] = await Promise.all([
       this.balanceService.sumExtractsMillimes(groupMatch),
       this.balanceService.sumExtractsMillimes(periodMatch),
+      this.balanceService.sumEntriesMillimes({ groupId: groupDoc._id }),
       this.balanceService.sumExtractsMillimes({ groupId: groupDoc._id }),
       this.fetchExtractRows(groupMatch),
       this.fetchEntryRows(entryGroupMatch),
@@ -663,7 +667,8 @@ export class ReportsService {
     );
 
     const budgetMillimes = Number.isInteger(groupDoc.amount) ? groupDoc.amount : 0;
-    const remainingMillimes = budgetMillimes - allTimeGroupSpentMillimes;
+    const remainingMillimes =
+      budgetMillimes + allTimeGroupEntriesMillimes - allTimeGroupSpentMillimes;
 
     return {
       type: 'group',
@@ -679,6 +684,8 @@ export class ReportsService {
         isClosed: groupDoc.closedAt !== null && groupDoc.closedAt !== undefined,
         amount: fromMillimes(budgetMillimes),
         amountMillimes: budgetMillimes,
+        entriesAmount: fromMillimes(allTimeGroupEntriesMillimes),
+        entriesAmountMillimes: allTimeGroupEntriesMillimes,
         spentAmount: fromMillimes(allTimeGroupSpentMillimes),
         spentAmountMillimes: allTimeGroupSpentMillimes,
         remainingAmount: fromMillimes(remainingMillimes),
