@@ -66,7 +66,7 @@ jobs:
           name: Gestion ${{ steps.version.outputs.tag }}
           make_latest: true
           files: |
-            desktop/dist-electron/Gestion Setup *.exe
-            desktop/dist-electron/Gestion Setup *.exe.blockmap
-            desktop/dist-electron/Gestion *.exe
+            desktop/dist-electron/Gestion-Setup-*.exe
+            desktop/dist-electron/Gestion-Setup-*.exe.blockmap
+            desktop/dist-electron/Gestion-Portable-*.exe
             desktop/dist-electron/latest.yml
