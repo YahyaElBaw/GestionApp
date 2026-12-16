@@ -4,8 +4,6 @@ import AuthLayout from '../layouts/AuthLayout.vue';
 import { useAuthStore } from '../stores/auth';
 import CategoriesView from '../views/CategoriesView.vue';
 import DashboardView from '../views/DashboardView.vue';
-import EntriesView from '../views/EntriesView.vue';
-import ExtractsView from '../views/ExtractsView.vue';
 import GroupDetailView from '../views/GroupDetailView.vue';
 import GroupsView from '../views/GroupsView.vue';
 import HeadersView from '../views/HeadersView.vue';
@@ -14,6 +12,7 @@ import ImportView from '../views/ImportView.vue';
 import LoginView from '../views/LoginView.vue';
 import ReportsView from '../views/ReportsView.vue';
 import SettingsView from '../views/SettingsView.vue';
+import TransactionsView from '../views/TransactionsView.vue';
 import UsersView from '../views/UsersView.vue';
 import { resolveAuthNavigation } from './guard';
 
@@ -43,14 +42,17 @@ export const router = createRouter({
           component: DashboardView,
         },
         {
+          path: 'transactions',
+          name: 'transactions',
+          component: TransactionsView,
+        },
+        {
           path: 'entries',
-          name: 'entries',
-          component: EntriesView,
+          redirect: '/transactions?type=entry',
         },
         {
           path: 'extracts',
-          name: 'extracts',
-          component: ExtractsView,
+          redirect: '/transactions?type=extract',
         },
         {
           path: 'categories',

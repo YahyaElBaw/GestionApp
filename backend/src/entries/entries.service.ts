@@ -1,6 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, Model, Types } from 'mongoose';
+import { CategoriesService } from '../categories/categories.service';
+import { CategoryDocument } from '../categories/schemas/category.schema';
 import { isFutureUtcDate, parseIsoDateToUtc, toIsoDateString } from '../common/date.util';
 import { computeFingerprint } from '../common/fingerprint.util';
 import { fromMillimes, toMillimes, toPositiveMillimes } from '../common/money.util';
@@ -10,17 +12,31 @@ import { GroupDocument } from '../groups/schemas/group.schema';
 import { CreateEntryDto, QueryEntriesDto, UpdateEntryDto } from './dto/entry.dto';
 import { Entry, EntryDocument } from './schemas/entry.schema';
 
+export interface EntryCategorySummary {
+  id: string;
+  name: string;
+  color: string;
+  isArchived: boolean;
+}
+
 export interface EntryView {
   id: string;
   date: string;
   amount: string;
   description: string;
+  categoryId: string | null;
+  category: EntryCategorySummary | null;
   groupId: string | null;
   createdBy: string;
   importBatchId: string | null;
   isImported: boolean;
   createdAt?: string;
   updatedAt?: string;
+}
+
+interface AggregatedEntryItem extends Entry {
+  _id: Types.ObjectId;
+  categoryDocs?: CategoryDocument[];
 }
 
 export interface PaginatedEntriesView {
@@ -35,8 +51,23 @@ export interface PaginatedEntriesView {
 export class EntriesService {
   constructor(
     @InjectModel(Entry.name) private readonly entryModel: Model<EntryDocument>,
+    private readonly categoriesService: CategoriesService,
     private readonly groupsService: GroupsService,
   ) {}
+
+  private async resolveCategoryForWrite(
+    categoryId: string,
+    allowAlreadyAssignedId?: string | null,
+  ): Promise<CategoryDocument> {
+    const category = await this.categoriesService.findByIdDoc(categoryId);
+    if (!category) {
+      throw new BadRequestException('Catégorie introuvable');
+    }
+    if (category.isArchived && category._id.toString() !== allowAlreadyAssignedId) {
+      throw new BadRequestException('Cette catégorie est archivée et ne peut pas être sélectionnée');
+    }
+    return category;
+  }
 
   private parseAndValidateDate(isoDate: string): Date {
     let parsed: Date;
@@ -139,6 +170,23 @@ export class EntriesService {
       match.groupId = new Types.ObjectId(query.groupId);
     }
 
+    if (query.categoryIds && query.categoryIds.trim().length > 0) {
+      const ids = query.categoryIds
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      for (const id of ids) {
+        if (!Types.ObjectId.isValid(id)) {
+          throw new BadRequestException('Filtre catégorie invalide');
+        }
+      }
+      if (ids.length > 0) {
+        match.categoryId = { $in: ids.map((id) => new Types.ObjectId(id)) };
+      }
+    } else if (query.categoryId) {
+      match.categoryId = new Types.ObjectId(query.categoryId);
+    }
+
     if (query.importBatchId) {
       if (!Types.ObjectId.isValid(query.importBatchId)) {
         throw new BadRequestException('Identifiant de lot invalide');
@@ -149,7 +197,7 @@ export class EntriesService {
     const [facetResult] = await this.entryModel
       .aggregate<{
         metadata: Array<{ total: number; sumMillimes: number }>;
-        items: EntryDocument[];
+        items: AggregatedEntryItem[];
       }>([
         { $match: match },
         {
@@ -167,6 +215,14 @@ export class EntriesService {
               { $sort: { date: -1, createdAt: -1, _id: -1 } },
               { $skip: (page - 1) * limit },
               { $limit: limit },
+              {
+                $lookup: {
+                  from: 'categories',
+                  localField: 'categoryId',
+                  foreignField: '_id',
+                  as: 'categoryDocs',
+                },
+              },
             ],
           },
         },
@@ -177,7 +233,7 @@ export class EntriesService {
     const docs = facetResult?.items ?? [];
 
     return {
-      items: docs.map((d) => this.toView(d)),
+      items: docs.map((d) => this.toView(d, d.categoryDocs?.[0] ?? null)),
       total: meta.total,
       sumAmount: fromMillimes(meta.sumMillimes),
       page,
@@ -190,6 +246,7 @@ export class EntriesService {
     const amountMillimes = this.parseAndValidateAmount(dto.amount);
     const description = normalizeWhitespace(dto.description);
     const group = dto.groupId ? await this.resolveGroupForWrite(dto.groupId) : null;
+    const category = dto.categoryId ? await this.resolveCategoryForWrite(dto.categoryId) : null;
 
     const fingerprint = computeFingerprint(
       'entry',
@@ -202,6 +259,7 @@ export class EntriesService {
       date,
       amount: amountMillimes,
       description,
+      categoryId: category ? category._id : null,
       groupId: group ? group._id : null,
       createdBy: new Types.ObjectId(userId),
       importBatchId: null,
@@ -209,7 +267,7 @@ export class EntriesService {
       deletedAt: null,
     });
 
-    return this.toView(created);
+    return this.toView(created, category);
   }
 
   async update(id: string, dto: UpdateEntryDto): Promise<EntryView> {
@@ -245,6 +303,21 @@ export class EntriesService {
       }
     }
 
+    let resolvedCategory: CategoryDocument | null = null;
+    if (dto.categoryId !== undefined) {
+      if (dto.categoryId === null) {
+        doc.categoryId = null;
+      } else {
+        resolvedCategory = await this.resolveCategoryForWrite(
+          dto.categoryId,
+          doc.categoryId ? doc.categoryId.toString() : null,
+        );
+        doc.categoryId = resolvedCategory._id;
+      }
+    } else if (doc.categoryId) {
+      resolvedCategory = await this.categoriesService.findByIdDoc(doc.categoryId.toString());
+    }
+
     doc.fingerprint = computeFingerprint(
       'entry',
       toIsoDateString(doc.date),
@@ -253,7 +326,7 @@ export class EntriesService {
     );
 
     await doc.save();
-    return this.toView(doc);
+    return this.toView(doc, resolvedCategory);
   }
 
   async softDelete(id: string): Promise<{ deleted: true }> {
@@ -273,12 +346,25 @@ export class EntriesService {
     return { deleted: true };
   }
 
-  toView(doc: EntryDocument): EntryView {
+  toView(
+    doc: EntryDocument | AggregatedEntryItem,
+    categoryDoc?: CategoryDocument | null,
+  ): EntryView {
+    const cat = categoryDoc ?? null;
     return {
       id: doc._id.toString(),
       date: toIsoDateString(new Date(doc.date)),
       amount: fromMillimes(doc.amount),
       description: doc.description,
+      categoryId: doc.categoryId ? doc.categoryId.toString() : null,
+      category: cat
+        ? {
+            id: cat._id.toString(),
+            name: cat.name,
+            color: cat.color,
+            isArchived: cat.isArchived,
+          }
+        : null,
       groupId: doc.groupId ? doc.groupId.toString() : null,
       createdBy: doc.createdBy.toString(),
       importBatchId: doc.importBatchId ? doc.importBatchId.toString() : null,

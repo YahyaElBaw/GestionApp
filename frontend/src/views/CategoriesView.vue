@@ -15,10 +15,17 @@ const isAdmin = computed(() => authStore.user?.role === 'admin');
 const toastStore = useToastStore();
 
 const showArchived = ref(true);
+const page = ref(1);
+const limit = 20;
 
 const visibleCategories = computed(() =>
   showArchived.value ? categoriesStore.items : categoriesStore.items.filter((c) => !c.isArchived),
 );
+
+const paginatedCategories = computed(() => {
+  const start = (page.value - 1) * limit;
+  return visibleCategories.value.slice(start, start + limit);
+});
 
 // Create / Edit modal state
 const modalOpen = ref(false);
@@ -150,7 +157,12 @@ async function handleDelete(): Promise<void> {
     <DataTable
       :loading="categoriesStore.loading"
       :empty="visibleCategories.length === 0"
+      :total="visibleCategories.length"
+      :page="page"
+      :limit="limit"
+      paginated
       empty-message="Aucune catégorie trouvée."
+      @page-change="page = $event"
     >
       <table class="min-w-full divide-y divide-border text-left text-sm">
         <thead class="bg-surface-2 text-xs font-semibold uppercase tracking-wide text-muted">
@@ -163,7 +175,7 @@ async function handleDelete(): Promise<void> {
         </thead>
         <tbody class="divide-y divide-border bg-surface">
           <tr
-            v-for="cat in visibleCategories"
+            v-for="cat in paginatedCategories"
             :key="cat.id"
             class="transition hover:bg-surface-2/60"
             :class="cat.isArchived ? 'opacity-65' : ''"

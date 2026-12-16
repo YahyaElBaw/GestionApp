@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import axios from 'axios';
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { extractApiErrorMessage } from '../api/http';
 import {
@@ -19,6 +19,13 @@ const toastStore = useToastStore();
 
 const items = ref<ImportBatchItem[]>([]);
 const loading = ref(true);
+const page = ref(1);
+const limit = 20;
+
+const paginatedItems = computed(() => {
+  const start = (page.value - 1) * limit;
+  return items.value.slice(start, start + limit);
+});
 
 // Normal rollback confirm
 const rollbackTarget = ref<ImportBatchItem | null>(null);
@@ -112,7 +119,12 @@ onMounted(() => {
     <DataTable
       :loading="loading"
       :empty="items.length === 0"
+      :total="items.length"
+      :page="page"
+      :limit="limit"
+      paginated
       empty-message="Aucun import validé pour le moment."
+      @page-change="page = $event"
     >
       <table class="min-w-full divide-y divide-border text-left text-sm">
         <thead class="bg-surface-2 text-xs font-semibold uppercase tracking-wide text-muted">
@@ -126,7 +138,7 @@ onMounted(() => {
           </tr>
         </thead>
         <tbody class="divide-y divide-border bg-surface">
-          <tr v-for="batch in items" :key="batch.id">
+          <tr v-for="batch in paginatedItems" :key="batch.id">
             <td class="whitespace-nowrap px-6 py-4 font-mono text-xs text-muted">
               {{ batch.createdAt ? formatDateDisplay(batch.createdAt) : '—' }}
             </td>

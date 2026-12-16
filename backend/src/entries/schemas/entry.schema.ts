@@ -25,6 +25,9 @@ export class Entry {
   @Prop({ type: Types.ObjectId, ref: 'Group', default: null })
   groupId!: Types.ObjectId | null;
 
+  @Prop({ type: Types.ObjectId, ref: 'Category', default: null })
+  categoryId!: Types.ObjectId | null;
+
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   createdBy!: Types.ObjectId;
 
@@ -44,6 +47,7 @@ export class Entry {
 export const EntrySchema = SchemaFactory.createForClass(Entry);
 EntrySchema.index({ date: 1 });
 EntrySchema.index({ groupId: 1, date: 1 });
+EntrySchema.index({ categoryId: 1, date: 1 });
 EntrySchema.index({ deletedAt: 1 });
 EntrySchema.index({ fingerprint: 1 });
 EntrySchema.index({ importBatchId: 1 });

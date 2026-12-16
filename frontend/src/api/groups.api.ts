@@ -27,6 +27,13 @@ export interface GroupDetailEntryItem {
   date: string;
   description: string;
   amount: string;
+  categoryId?: string | null;
+  category?: {
+    id: string;
+    name: string;
+    color: string;
+    isArchived: boolean;
+  } | null;
 }
 
 export interface GroupDetailExtractItem {

@@ -40,6 +40,13 @@ export interface GroupDetailEntryItem {
   date: string;
   description: string;
   amount: string;
+  categoryId: string | null;
+  category: {
+    id: string;
+    name: string;
+    color: string;
+    isArchived: boolean;
+  } | null;
 }
 
 export interface GroupDetailExtractItem {
@@ -311,8 +318,18 @@ export class GroupsService {
         ])
         .exec(),
       this.entryModel
-        .find({ groupId: doc._id, deletedAt: null })
-        .sort({ date: -1, createdAt: -1, _id: -1 })
+        .aggregate<Entry & { _id: Types.ObjectId; categoryDocs?: CategoryDocument[] }>([
+          { $match: { groupId: doc._id, deletedAt: null } },
+          { $sort: { date: -1, createdAt: -1, _id: -1 } },
+          {
+            $lookup: {
+              from: 'categories',
+              localField: 'categoryId',
+              foreignField: '_id',
+              as: 'categoryDocs',
+            },
+          },
+        ])
         .exec(),
       this.aggregateGroupStats(doc._id),
     ]);
@@ -325,12 +342,24 @@ export class GroupsService {
         stats.entriesMillimes,
         stats.entriesCount,
       ),
-      entries: entryDocs.map((en) => ({
-        id: en._id.toString(),
-        date: toIsoDateString(new Date(en.date)),
-        description: en.description,
-        amount: fromMillimes(en.amount),
-      })),
+      entries: entryDocs.map((en) => {
+        const cat = en.categoryDocs?.[0];
+        return {
+          id: en._id.toString(),
+          date: toIsoDateString(new Date(en.date)),
+          description: en.description,
+          amount: fromMillimes(en.amount),
+          categoryId: en.categoryId ? en.categoryId.toString() : null,
+          category: cat
+            ? {
+                id: cat._id.toString(),
+                name: cat.name,
+                color: cat.color,
+                isArchived: cat.isArchived,
+              }
+            : null,
+        };
+      }),
       extracts: extractDocs.map((ex) => {
         const cat = ex.categoryDocs?.[0];
         return {

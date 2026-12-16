@@ -47,6 +47,12 @@ export class CreateEntryDto {
   @Transform(({ value }: { value: unknown }) => (value === '' ? null : value))
   @IsMongoId({ message: 'Groupe invalide' })
   groupId?: string | null;
+
+  @ApiPropertyOptional({ description: 'Optional Category ObjectId (null if none)' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? null : value))
+  @IsMongoId({ message: 'Catégorie invalide' })
+  categoryId?: string | null;
 }
 
 export class UpdateEntryDto {
@@ -83,6 +89,12 @@ export class UpdateEntryDto {
   @Transform(({ value }: { value: unknown }) => (value === '' ? null : value))
   @IsMongoId({ message: 'Groupe invalide' })
   groupId?: string | null;
+
+  @ApiPropertyOptional({ description: 'Category ObjectId (or null to detach)', nullable: true })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? null : value))
+  @IsMongoId({ message: 'Catégorie invalide' })
+  categoryId?: string | null;
 }
 
 export class QueryEntriesDto {
@@ -109,6 +121,16 @@ export class QueryEntriesDto {
   @IsOptional()
   @IsMongoId({ message: 'Filtre groupe invalide' })
   groupId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsMongoId({ message: 'Filtre catégorie invalide' })
+  categoryId?: string;
+
+  @ApiPropertyOptional({ description: 'Comma-separated Category ObjectIds' })
+  @IsOptional()
+  @IsString()
+  categoryIds?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

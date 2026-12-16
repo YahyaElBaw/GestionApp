@@ -21,10 +21,17 @@ const isAdmin = computed(() => authStore.user?.role === 'admin');
 const toastStore = useToastStore();
 
 const showArchived = ref(false);
+const page = ref(1);
+const limit = 20;
 
 const visibleGroups = computed(() =>
   showArchived.value ? groupsStore.items : groupsStore.items.filter((g) => !g.isArchived),
 );
+
+const paginatedGroups = computed(() => {
+  const start = (page.value - 1) * limit;
+  return visibleGroups.value.slice(start, start + limit);
+});
 
 // Create / Edit Group modal
 const modalOpen = ref(false);
@@ -203,7 +210,12 @@ async function handleDelete(): Promise<void> {
     <DataTable
       :loading="groupsStore.loading"
       :empty="visibleGroups.length === 0"
+      :total="visibleGroups.length"
+      :page="page"
+      :limit="limit"
+      paginated
       empty-message="Aucun groupe pour le moment. Créez-en un ou importez un fichier JSON."
+      @page-change="page = $event"
     >
       <table class="min-w-full divide-y divide-border text-left text-sm">
         <thead class="bg-surface-2 text-xs font-semibold uppercase tracking-wide text-muted">
@@ -220,7 +232,7 @@ async function handleDelete(): Promise<void> {
         </thead>
         <tbody class="divide-y divide-border bg-surface">
           <tr
-            v-for="grp in visibleGroups"
+            v-for="grp in paginatedGroups"
             :key="grp.id"
             class="cursor-pointer transition hover:bg-surface-2/90"
             :class="grp.isArchived ? 'opacity-65' : ''"

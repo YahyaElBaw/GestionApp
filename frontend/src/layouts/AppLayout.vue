@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
+  ArrowLeftRight,
   Download,
   FolderKanban,
   History,
@@ -55,8 +54,7 @@ function refreshApp(): void {
 
 const allNavItems: NavItem[] = [
   { label: 'Tableau de bord', to: '/', icon: LayoutDashboard },
-  { label: 'Entrées', to: '/entries', icon: ArrowDownLeft },
-  { label: 'Sorties', to: '/extracts', icon: ArrowUpRight },
+  { label: 'Transactions', to: '/transactions', icon: ArrowLeftRight },
   { label: 'Catégories', to: '/categories', icon: Tag },
   { label: 'Groupes', to: '/groups', icon: FolderKanban },
   { label: 'Import JSON', to: '/import', icon: Upload },

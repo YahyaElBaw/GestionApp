@@ -11,13 +11,13 @@ export function configureApp(app: INestApplication): void {
   const urlencodedParser = urlencoded({ extended: true, limit: '6mb' });
 
   app.use((req: Request, res: Response, next: NextFunction) => {
-    if (req.body !== undefined) {
+    if (req.body !== undefined || req.readableEnded || !req.readable) {
       return next();
     }
     return jsonParser(req, res, next);
   });
   app.use((req: Request, res: Response, next: NextFunction) => {
-    if (req.body !== undefined) {
+    if (req.body !== undefined || req.readableEnded || !req.readable) {
       return next();
     }
     return urlencodedParser(req, res, next);

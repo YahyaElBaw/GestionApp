@@ -5,6 +5,13 @@ export interface EntryItem {
   date: string;
   amount: string;
   description: string;
+  categoryId?: string | null;
+  category?: {
+    id: string;
+    name: string;
+    color: string;
+    isArchived: boolean;
+  } | null;
   groupId: string | null;
   createdBy: string;
   importBatchId: string | null;
@@ -25,6 +32,8 @@ export interface EntriesFilterParams {
   from?: string;
   to?: string;
   q?: string;
+  categoryId?: string;
+  categoryIds?: string[];
   importBatchId?: string;
   page?: number;
   limit?: number;
@@ -37,6 +46,11 @@ export async function fetchEntriesApi(
   if (params.from) cleanParams.from = params.from;
   if (params.to) cleanParams.to = params.to;
   if (params.q?.trim()) cleanParams.q = params.q.trim();
+  if (params.categoryIds && params.categoryIds.length > 0) {
+    cleanParams.categoryIds = params.categoryIds.join(',');
+  } else if (params.categoryId) {
+    cleanParams.categoryId = params.categoryId;
+  }
   if (params.importBatchId) cleanParams.importBatchId = params.importBatchId;
   if (params.page) cleanParams.page = params.page;
   if (params.limit) cleanParams.limit = params.limit;
@@ -51,6 +65,7 @@ export async function createEntryApi(payload: {
   date: string;
   amount: string;
   description: string;
+  categoryId?: string | null;
   groupId?: string | null;
 }): Promise<EntryItem> {
   const { data } = await http.post<{ entry: EntryItem }>('/entries', payload);
@@ -63,6 +78,7 @@ export async function updateEntryApi(
     date?: string;
     amount?: string;
     description?: string;
+    categoryId?: string | null;
     groupId?: string | null;
   },
 ): Promise<EntryItem> {

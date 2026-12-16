@@ -72,6 +72,7 @@ const editingEntryId = ref<string | null>(null);
 const entryDate = ref(todayIsoDate());
 const entryAmount = ref('');
 const entryDesc = ref('');
+const entryCategoryId = ref('');
 const entryError = ref<string | null>(null);
 const savingEntry = ref(false);
 
@@ -114,6 +115,8 @@ const allOperations = computed<UnifiedGroupOperation[]>(() => {
     description: en.description,
     amount: en.amount,
     amountMillimes: toMillimes(en.amount),
+    categoryId: en.categoryId ?? undefined,
+    category: en.category ?? null,
   }));
 
   const extracts: UnifiedGroupOperation[] = detail.value.extracts.map((ex) => ({
@@ -132,6 +135,9 @@ const allOperations = computed<UnifiedGroupOperation[]>(() => {
     return a.kind === b.kind ? 0 : a.kind === 'entry' ? -1 : 1;
   });
 });
+
+const page = ref(1);
+const limit = 20;
 
 const filteredOperations = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
@@ -166,6 +172,11 @@ const filteredTotals = computed(() => {
     extractsMillimes,
     netMillimes: entriesMillimes - extractsMillimes,
   };
+});
+
+const paginatedOperations = computed(() => {
+  const start = (page.value - 1) * limit;
+  return filteredOperations.value.slice(start, start + limit);
 });
 
 async function loadDetail(): Promise<void> {
@@ -207,6 +218,7 @@ function openAddEntryModal(): void {
   entryDate.value = todayIsoDate();
   entryAmount.value = '';
   entryDesc.value = '';
+  entryCategoryId.value = '';
   entryError.value = null;
   entryModalOpen.value = true;
 }
@@ -225,6 +237,7 @@ function openEditOperation(op: UnifiedGroupOperation): void {
     entryDate.value = op.date;
     entryAmount.value = op.amount;
     entryDesc.value = op.description;
+    entryCategoryId.value = op.categoryId ?? '';
     entryError.value = null;
     entryModalOpen.value = true;
   }
@@ -298,6 +311,7 @@ async function handleSaveEntry(): Promise<void> {
         date: entryDate.value,
         amount: entryAmount.value,
         description: desc,
+        categoryId: entryCategoryId.value || null,
       });
       toastStore.success('Entrée mise à jour.');
     } else {
@@ -305,6 +319,7 @@ async function handleSaveEntry(): Promise<void> {
         date: entryDate.value,
         amount: entryAmount.value,
         description: desc,
+        ...(entryCategoryId.value ? { categoryId: entryCategoryId.value } : {}),
         groupId: detail.value.group.id,
       });
       toastStore.success('Entrée ajoutée au groupe.');
@@ -540,7 +555,12 @@ onMounted(async () => {
       <!-- Unified Table (Entrées & Sorties) -->
       <DataTable
         :empty="filteredOperations.length === 0"
+        :total="filteredOperations.length"
+        :page="page"
+        :limit="limit"
+        paginated
         empty-message="Aucune opération dans ce groupe pour les filtres sélectionnés."
+        @page-change="page = $event"
       >
         <table class="min-w-full divide-y divide-border text-left text-sm">
           <thead class="bg-surface-2 text-xs font-semibold uppercase tracking-wide text-muted">
@@ -555,7 +575,7 @@ onMounted(async () => {
           </thead>
           <tbody class="divide-y divide-border bg-surface">
             <tr
-              v-for="op in filteredOperations"
+              v-for="op in paginatedOperations"
               :key="`${op.kind}-${op.id}`"
               class="transition hover:bg-surface-2/60"
             >
@@ -651,6 +671,21 @@ onMounted(async () => {
         </div>
 
         <div>
+          <label class="block text-sm font-medium text-text">
+            Catégorie <span class="text-xs font-normal text-muted">(optionnel)</span>
+          </label>
+          <select
+            v-model="entryCategoryId"
+            class="mt-1 block w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+          >
+            <option value="">— Aucune catégorie —</option>
+            <option v-for="cat in selectableCategories" :key="cat.id" :value="cat.id">
+              {{ cat.name }}
+            </option>
+          </select>
+        </div>
+
+        <div>
           <label class="block text-sm font-medium text-text">Description</label>
           <input
             v-model="sortieDesc"
@@ -733,6 +768,21 @@ onMounted(async () => {
               <MoneyInput v-model="entryAmount" />
             </div>
           </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-text">
+            Catégorie <span class="text-xs font-normal text-muted">(optionnel)</span>
+          </label>
+          <select
+            v-model="entryCategoryId"
+            class="mt-1 block w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+          >
+            <option value="">— Aucune catégorie —</option>
+            <option v-for="cat in selectableCategories" :key="cat.id" :value="cat.id">
+              {{ cat.name }}
+            </option>
+          </select>
         </div>
 
         <div>

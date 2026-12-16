@@ -13,6 +13,7 @@ import {
   type UserItem,
 } from '../api/users.api';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
+import DataTable from '../components/DataTable.vue';
 import Modal from '../components/Modal.vue';
 import { useAuthStore } from '../stores/auth';
 import { useToastStore } from '../stores/toast';
@@ -24,6 +25,13 @@ const toastStore = useToastStore();
 const users = ref<UserItem[]>([]);
 const loading = ref(true);
 const loadError = ref<string | null>(null);
+const page = ref(1);
+const limit = 20;
+
+const paginatedUsers = computed(() => {
+  const start = (page.value - 1) * limit;
+  return users.value.slice(start, start + limit);
+});
 
 // Add / Edit modal state
 const modalOpen = ref(false);
@@ -339,17 +347,17 @@ onMounted(() => {
       {{ loadError }}
     </div>
 
-    <div class="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
-      <div v-if="loading" class="p-8 text-center text-sm text-muted">
-        Chargement des utilisateurs...
-      </div>
-
-      <div v-else-if="users.length === 0" class="p-8 text-center text-sm text-muted">
-        Aucun utilisateur trouvé.
-      </div>
-
-      <div v-else class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-border text-left text-sm">
+    <DataTable
+      :loading="loading"
+      :empty="users.length === 0"
+      :total="users.length"
+      :page="page"
+      :limit="limit"
+      paginated
+      empty-message="Aucun utilisateur trouvé."
+      @page-change="page = $event"
+    >
+      <table class="min-w-full divide-y divide-border text-left text-sm">
           <thead class="bg-surface-2 text-xs font-semibold uppercase tracking-wide text-muted">
             <tr>
               <th class="px-6 py-3.5">Nom</th>
@@ -361,7 +369,7 @@ onMounted(() => {
             </tr>
           </thead>
           <tbody class="divide-y divide-border bg-surface">
-            <tr v-for="item in users" :key="item.id" class="transition hover:bg-surface-2/60">
+            <tr v-for="item in paginatedUsers" :key="item.id" class="transition hover:bg-surface-2/60">
               <td class="px-6 py-4 font-medium text-text">
                 <div class="flex items-center gap-2">
                   <span>{{ item.name }}</span>
@@ -452,8 +460,7 @@ onMounted(() => {
             </tr>
           </tbody>
         </table>
-      </div>
-    </div>
+    </DataTable>
 
     <!-- Create / Edit User Modal -->
     <Modal
